@@ -85,6 +85,13 @@ class AgentHistoryRecorder:
                 pending: list[dict] = []
                 for key, item in current.items():
                     previous = self._active.get(key)
+                    if previous is not None:
+                        # procfs derives wall time from time.time() - uptime;
+                        # that estimate jitters by milliseconds between scans.
+                        # Keep the first observed value stable for this exact
+                        # PID/start_ticks identity so it cannot create a fake
+                        # change event on every poll.
+                        item["started_at"] = previous.get("started_at")
                     if previous is None:
                         event = "started"
                     elif previous != item:
@@ -198,12 +205,21 @@ class AgentHistoryRecorder:
             root = session.root
             pid = int(root.pid)
             started_at = _optional_timestamp(root.started_at)
+            start_ticks = (
+                int(root.start_ticks)
+                if isinstance(root.start_ticks, int) and root.start_ticks > 0
+                else None
+            )
             cli_type = _limited_string(session.cli_type, 32) or "unknown"
             instance_id = _limited_string(session.instance_id, 160) or ""
+            process_start_identity = (
+                f"ticks:{start_ticks}"
+                if start_ticks is not None
+                else f"seconds:{int(started_at) if started_at is not None else 'unknown'}"
+            )
             identity = "\0".join(
                 (
-                    server_id[:128], cli_type, str(pid),
-                    "" if started_at is None else f"{started_at:.6f}",
+                    server_id[:128], cli_type, str(pid), process_start_identity,
                     instance_id,
                 )
             )
@@ -216,6 +232,7 @@ class AgentHistoryRecorder:
                 "pid": pid,
                 "ppid": int(root.ppid) if root.ppid is not None else None,
                 "started_at": started_at,
+                "start_ticks": start_ticks,
                 "directory": _limited_string(root.cwd, 4096),
                 "session_id": _limited_string(session.session_id, 256),
                 "turn_id": _limited_string(session.turn_id, 256),
@@ -335,7 +352,7 @@ class AgentHistoryRecorder:
         elif event in {"started", "changed"}:
             fields = (
                 "key", "server_id", "cli_type", "program", "pid", "ppid",
-                "started_at", "directory", "session_id", "turn_id", "status",
+                "started_at", "start_ticks", "directory", "session_id", "turn_id", "status",
                 "waiting_reason", "instance_id",
             )
             self._active[key] = {name: record.get(name) for name in fields}
@@ -472,7 +489,7 @@ def _state_at(records: Iterable[Mapping], at: float) -> dict[str, dict]:
         elif record.get("event") in {"started", "changed"}:
             fields = (
                 "key", "server_id", "cli_type", "program", "pid", "ppid",
-                "started_at", "directory", "session_id", "turn_id", "status",
+                "started_at", "start_ticks", "directory", "session_id", "turn_id", "status",
                 "waiting_reason", "instance_id",
             )
             active[key] = {name: record.get(name) for name in fields}

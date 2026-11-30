@@ -59,6 +59,25 @@ class AgentHistoryTests(unittest.TestCase):
             )
             self.assertEqual(_state_at(records, base + 2), {})
 
+    def test_process_identity_uses_stable_start_ticks_not_wall_time_estimate(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "history"
+            base = 1_800_000_000.0
+            first = make_session(STATUS_RUNNING, started_at=base, start_ticks=123456)
+            jittered = make_session(
+                STATUS_RUNNING,
+                started_at=base + 0.003,
+                start_ticks=123456,
+            )
+            recorder = AgentHistoryRecorder(path)
+            recorder.record((first,), base + 2, "test-host")
+            recorder.record((jittered,), base + 3, "test-host")
+
+            records = _all_records(path)
+            transitions = [row for row in records if row.get("record_type") == "transition"]
+            self.assertEqual([row["event"] for row in transitions], ["started"])
+            self.assertEqual(transitions[0]["start_ticks"], 123456)
+
     def test_new_minute_checkpoint_restores_process_state_after_restart(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "history"
@@ -123,6 +142,8 @@ def make_session(
     status: str,
     cmdline: tuple[str, ...] = ("codex", "--prompt", "must not be recorded"),
     inference: Inference | None = None,
+    started_at: float = 1_799_999_000.0,
+    start_ticks: int | None = 1_234_000,
 ) -> CodexSession:
     return CodexSession(
         root=ProcessInfo(
@@ -137,7 +158,8 @@ def make_session(
             tty_nr=34816,
             elapsed_seconds=10.0,
             cpu_seconds=1.0,
-            started_at=1_799_999_000.0,
+            started_at=started_at,
+            start_ticks=start_ticks,
         ),
         descendants=(),
         connections=(),
