@@ -225,6 +225,7 @@ def _session_from_record(
         cli_type="paseo",
         waiting_reason=waiting_reason,
         instance_id=instance_id,
+        session_id=agent_id,
     )
 
 

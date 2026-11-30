@@ -889,6 +889,24 @@ PID 和日志保存在 `~/.local/state/codex-cli-monitor/`，跟随 `XDG_STATE_H
 确认 `/healthz` 存在 `collector` 字段且 `healthy=true`，再检查聚合端出现本机服务器。
 只有本地 `/api/sessions` 返回会话，不代表上报已启用。
 
+常驻 API 同时在本机保存 24 小时的 agent 进程/会话变动历史：
+`~/.local/state/codex-cli-monitor/agent-history/`（跟随
+`XDG_STATE_HOME`），每分钟一个 JSONL 文件。它只包含 CLI、程序名、PID/PPID、进程启动时间、工作目录、session/turn
+ID、结构化状态和观测时间；不会记录命令行、提示词、回答、工具内容或凭证，也不会上传到聚合器。
+目录权限为 `0700`，文件权限为 `0600`。监控每秒写一次轻量心跳、每分钟写一次活动会话检查点，按 24 小时滚动清理；
+`/healthz.agent_history` 可查看记录健康情况。可用 `--agent-history-path PATH` 指定路径，或用
+`--no-agent-history` 关闭记录。
+
+Codex skill `agent-session-recovery` 可按时间点重建仍被监控的会话并生成恢复命令。默认查询命令为：
+
+```bash
+python3 ~/.codex/skills/agent-session-recovery/scripts/agent_history.py --at '2026-11-30 11:00:00'
+```
+
+此历史从新版本开始运行后才建立，不会回填；它按约 0.5 秒的进程扫描记录状态，心跳间隔为 1 秒。
+如果监控停机导致请求时间前 2.5 秒内没有成功扫描，查询会报告状态未知。进程消失时间是监控首次发现
+它缺席的时间，不是内核精确退出时间。恢复命令只供用户检查和执行，监控器不会自动重启 agent。
+
 ### 5. 配置和信任 Codex Hook
 
 聚合服务和采集器安装脚本默认都会为 `SERVICE_USER` 执行 Hook 安装。安装器只修改带

@@ -164,6 +164,17 @@ def _build_parser() -> argparse.ArgumentParser:
         help="daemon stdout/stderr log file path",
     )
     parser.add_argument(
+        "--agent-history-path",
+        type=Path,
+        default=None,
+        help="local 24-hour agent process/session history directory",
+    )
+    parser.add_argument(
+        "--no-agent-history",
+        action="store_true",
+        help="disable local agent process/session history recording",
+    )
+    parser.add_argument(
         "--aggregate",
         action="store_true",
         help="receive remote collector snapshots and merge them with local sessions",
@@ -317,6 +328,8 @@ def _serve(args: argparse.Namespace) -> int:
                 collector_url=args.collector_url,
                 collector_token=args.collector_token,
                 collector_interval_seconds=args.collector_interval,
+                agent_history_enabled=not args.no_agent_history,
+                agent_history_path=args.agent_history_path,
                 ws_enabled=args.ws_enabled,
                 
                 ws_broadcast_interval=args.ws_broadcast_interval,
@@ -377,6 +390,10 @@ def _start_daemon(args: argparse.Namespace) -> int:
         command.extend(["--codex-home", str(args.codex_home)])
     if args.hook_log is not None:
         command.extend(["--hook-log", str(args.hook_log)])
+    if args.agent_history_path is not None:
+        command.extend(["--agent-history-path", str(args.agent_history_path)])
+    if args.no_agent_history:
+        command.append("--no-agent-history")
     if args.ws_enabled:
         command.append("--ws-enabled")
     if args.ws_broadcast_interval != DEFAULT_WS_BROADCAST_INTERVAL:

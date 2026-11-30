@@ -288,12 +288,16 @@ class CodexSession:
     cli_type: str = "codex"
     waiting_reason: str | None = None
     instance_id: str | None = None
+    session_id: str | None = None
+    turn_id: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "instance_id": self.instance_id,
             "status": self.display_status,
             "cli_type": self.cli_type,
+            "session_id": self.session_id,
+            "turn_id": self.turn_id,
             "waiting_reason": self.waiting_reason,
             "inferred_status": self.inference.to_dict(),
             "root": self.root.to_dict(),

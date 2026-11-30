@@ -23,6 +23,7 @@ from codex_cli_monitor.aggregation import (
     build_sessions_payload,
     resolve_server_identity,
 )
+from codex_cli_monitor.agent_history import AgentHistoryRecorder
 from codex_cli_monitor.api import ApiConfig, LocalSessionProvider, make_api_handler
 from codex_cli_monitor.collector import CollectorPusher, normalize_aggregator_url
 from codex_cli_monitor.models import CodexSession, Inference, ProcessInfo
@@ -394,6 +395,7 @@ class AggregationTests(unittest.TestCase):
 
         self.assertEqual(response.status, 200)
         self.assertEqual(payload["collector"], status)
+        self.assertFalse(payload["agent_history"]["enabled"])
         self.assertEqual(payload["hooks"]["runtime"]["event_mode"], "default")
         self.assertFalse(payload["hooks"]["runtime"]["exists"])
         self.assertIn("installation", payload["hooks"])
@@ -410,6 +412,38 @@ class AggregationTests(unittest.TestCase):
                 "waiting_sessions",
             },
         )
+
+    def test_health_endpoint_includes_local_agent_history_health(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            history = AgentHistoryRecorder(Path(tmp) / "history")
+            config = ApiConfig(
+                server_id="server-a",
+                server_name="Server A",
+                hook_log=Path("/definitely-missing/codex-monitor-hooks.jsonl"),
+            )
+            handler = make_api_handler(
+                config,
+                ServerIdentity("server-a", "Server A", "boot-a"),
+                agent_history=history,
+            )
+            server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                connection = HTTPConnection("127.0.0.1", server.server_address[1])
+                connection.request("GET", "/healthz")
+                response = connection.getresponse()
+                payload = json.loads(response.read().decode("utf-8"))
+                connection.close()
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=2.0)
+
+        self.assertEqual(response.status, 200)
+        self.assertTrue(payload["agent_history"]["enabled"])
+        self.assertEqual(payload["agent_history"]["retention_seconds"], 86400)
+        self.assertEqual(payload["agent_history"]["active_sessions"], 0)
         self.assertEqual(
             set(payload["qoder_state"]),
             {

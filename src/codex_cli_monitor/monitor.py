@@ -233,6 +233,24 @@ def discover_sessions(
                     binding_evidence=selected.binding_evidence,
                     cli_type="codex",
                     waiting_reason=_codex_waiting_reason(selected),
+                    session_id=(
+                        selected.hook_state.session_id
+                        if selected.hook_state is not None
+                        else None
+                    ) or (
+                        selected.state_activity.session_id
+                        if selected.state_activity is not None
+                        else None
+                    ),
+                    turn_id=(
+                        selected.hook_state.turn_id
+                        if selected.hook_state is not None
+                        else None
+                    ) or (
+                        selected.state_activity.turn_id
+                        if selected.state_activity is not None
+                        else None
+                    ),
                 )
             )
     if opencode_roots:
@@ -287,6 +305,7 @@ def _discover_claude_sessions(
                 ),
                 cli_type="claude",
                 waiting_reason=state.waiting_for,
+                session_id=state.session_id,
             )
         )
     return tuple(sessions)
@@ -380,6 +399,8 @@ def _discover_qoder_sessions(
                 ),
                 cli_type="qoder",
                 waiting_reason=state.waiting_reason,
+                session_id=state.session_id,
+                turn_id=state.turn_id,
             )
         )
     return tuple(sessions)
@@ -539,6 +560,7 @@ def _discover_opencode_sessions(
                 binding_evidence=tuple(binding_evidence),
                 cli_type="opencode",
                 waiting_reason=decision.reason if decision is not None else None,
+                session_id=state.session_id,
             )
         )
     return tuple(sessions)

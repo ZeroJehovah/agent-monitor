@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Callable, Iterable, Mapping
 from urllib.parse import urlparse
 
+from .agent_history import AgentHistoryRecorder
 from .aggregation import (
     RemoteSnapshot,
     RemoteSnapshotStore,
@@ -43,6 +44,7 @@ DEFAULT_WS_BROADCAST_INTERVAL = 0.1
 DEFAULT_REMOTE_TTL_SECONDS = 30.0
 DEFAULT_LOCAL_CACHE_SECONDS = 0.05  # Reduced from 0.25 for lower WebSocket latency
 DEFAULT_COLLECTOR_INTERVAL_SECONDS = 0.5
+DEFAULT_AGENT_HISTORY_POLL_SECONDS = 0.5
 MAX_SNAPSHOT_BODY_BYTES = 1024 * 1024
 
 
@@ -65,6 +67,8 @@ class ApiConfig:
     collector_url: str | None = None
     collector_token: str | None = None
     collector_interval_seconds: float = DEFAULT_COLLECTOR_INTERVAL_SECONDS
+    agent_history_enabled: bool = True
+    agent_history_path: Path | None = None
     ws_enabled: bool = False
     ws_broadcast_interval: float = DEFAULT_WS_BROADCAST_INTERVAL
 
@@ -202,6 +206,7 @@ def make_api_handler(
     remote_store: RemoteSnapshotStore | None = None,
     ws_broadcaster: WebSocketBroadcaster | None = None,
     collector_status_provider: Callable[[], dict] | None = None,
+    agent_history: AgentHistoryRecorder | None = None,
 ) -> type[BaseHTTPRequestHandler]:
     identity = identity or resolve_server_identity(
         config.server_id,
@@ -272,6 +277,11 @@ def make_api_handler(
                     "opencode_hooks": _opencode_hook_health(config),
                     "claude_state": claude_state_health(),
                     "qoder_state": qoder_state_health(),
+                    "agent_history": (
+                        agent_history.health()
+                        if agent_history is not None
+                        else {"enabled": False}
+                    ),
                 }
                 if collector_status_provider is not None:
                     payload["collector"] = collector_status_provider()
@@ -544,6 +554,11 @@ def serve_api(
         config.proc_root,
     )
     provider = LocalSessionProvider(config)
+    agent_history = (
+        AgentHistoryRecorder(config.agent_history_path)
+        if config.agent_history_enabled
+        else None
+    )
     remote_store = (
         RemoteSnapshotStore(config.remote_ttl_seconds) if config.aggregate else None
     )
@@ -607,10 +622,35 @@ def serve_api(
             collector_pusher.status_snapshot
             if collector_pusher is not None
             else None,
+            agent_history,
         ),
     )
     collector_stop = threading.Event()
     collector_thread: threading.Thread | None = None
+    history_stop = threading.Event()
+    history_thread: threading.Thread | None = None
+    if agent_history is not None:
+        def history_loop() -> None:
+            while not history_stop.is_set():
+                try:
+                    sessions, observed_at = provider.get()
+                    agent_history.record(
+                        sessions,
+                        observed_at=observed_at,
+                        server_id=identity.server_id,
+                    )
+                except Exception:
+                    # Historical diagnostics are fail-open and must not affect
+                    # the monitor API or a CLI session.
+                    pass
+                history_stop.wait(DEFAULT_AGENT_HISTORY_POLL_SECONDS)
+
+        history_thread = threading.Thread(
+            target=history_loop,
+            name="codex-monitor-agent-history",
+            daemon=True,
+        )
+        history_thread.start()
     if collector_pusher is not None:
         collector_thread = threading.Thread(
             target=collector_pusher.run,
@@ -625,6 +665,9 @@ def serve_api(
         server.serve_forever()
     finally:
         collector_stop.set()
+        history_stop.set()
         server.server_close()
         if collector_thread is not None:
             collector_thread.join(timeout=2.0)
+        if history_thread is not None:
+            history_thread.join(timeout=2.0)
