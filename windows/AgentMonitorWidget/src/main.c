@@ -151,12 +151,21 @@ typedef struct WidgetBuffer {
     HGDIOBJ old_bitmap;
     int width;
     int height;
+    unsigned char *bits;
 } WidgetBuffer;
+
+typedef struct DynamicIndicator {
+    RECT rect;
+    RECT bounds;
+    COLORREF background;
+    int session_index;
+} DynamicIndicator;
 
 typedef struct AppState {
     HWND hwnd;
     HWND tooltip;
     HFONT font;
+    int font_height;
     GlyphVerticalMetrics empty_text_vertical_metrics;
     wchar_t api_url[1024];
     wchar_t api_token[512];
@@ -207,7 +216,15 @@ typedef struct AppState {
     ULONGLONG indicator_cache_clock;
     WidgetBuffer static_buffer;
     WidgetBuffer frame_buffer;
+    int software_frame_active;
+    RECT frame_clip;
     int static_buffer_dirty;
+    DynamicIndicator dynamic_indicators[MAX_SESSIONS];
+    int dynamic_indicator_count;
+    RECT running_bounds;
+    RECT waiting_bounds;
+    int painted_running_pulse;
+    int painted_waiting_pulse;
     int websocket_enabled;
     int websocket_connected;
     int websocket_connecting;
@@ -274,7 +291,7 @@ static void settle_dragged_window(void);
 static void clear_indicator_bitmap_cache(void);
 static void release_widget_buffer(WidgetBuffer *buffer);
 static int start_websocket_connection(HWND hwnd, const char *reason);
-static void apply_successful_fetch_result(const FetchResult *result);
+static int apply_successful_fetch_result(const FetchResult *result);
 
 /* The HTTP API URL is also the source of the WebSocket authority.  Keep this
  * conversion independent of the configured API path: users may configure the
@@ -544,6 +561,7 @@ static void update_display_font(void) {
         DeleteObject(g_app.font);
     }
     g_app.font = font;
+    g_app.font_height = 0;
 }
 
 static void identity_mat2(MAT2 *matrix) {
@@ -709,6 +727,11 @@ static int ui_font_height(void) {
     HGDIOBJ old_font;
     TEXTMETRICW metrics;
     int height = scale_px(15);
+    /* Layout calls this many times per indicator. GetDC/ReleaseDC here used
+     * to force thousands of GDI round trips per second during breathing. */
+    if (g_app.font_height > 0) {
+        return g_app.font_height;
+    }
     hdc = GetDC(g_app.hwnd != NULL ? g_app.hwnd : NULL);
     if (hdc == NULL) {
         return height;
@@ -719,10 +742,8 @@ static int ui_font_height(void) {
     }
     SelectObject(hdc, old_font);
     ReleaseDC(g_app.hwnd != NULL ? g_app.hwnd : NULL, hdc);
-    if (height < 1) {
-        return 1;
-    }
-    return height;
+    g_app.font_height = height < 1 ? 1 : height;
+    return g_app.font_height;
 }
 
 static int ui_row_height(void) {
@@ -2351,7 +2372,8 @@ static int session_lists_equal(const FetchResult *result) {
     return 1;
 }
 
-static void apply_successful_fetch_result(const FetchResult *result) {
+static int apply_successful_fetch_result(const FetchResult *result) {
+    int changed = 0;
     if (result->count > 0 || g_app.session_count == 0) {
         if (!session_lists_equal(result)) {
             g_app.session_count = result->count;
@@ -2361,6 +2383,7 @@ static void apply_successful_fetch_result(const FetchResult *result) {
                 sizeof(Session) * result->count
             );
             rebuild_directory_rows();
+            changed = 1;
         }
         g_app.empty_success_count = 0;
     } else {
@@ -2368,13 +2391,12 @@ static void apply_successful_fetch_result(const FetchResult *result) {
         if (g_app.empty_success_count >= EMPTY_RESULT_CONFIRMATIONS) {
             g_app.session_count = 0;
             rebuild_directory_rows();
+            changed = 1;
             g_app.empty_success_count = 0;
         }
     }
     g_app.last_error[0] = '\0';
-    if (g_app.row_count <= 0) {
-        update_directory_column_width();
-    }
+    return changed;
 }
 
 static int start_websocket_connection(HWND hwnd, const char *reason) {
@@ -2612,6 +2634,23 @@ static void refresh_widget_view(void) {
     update_animation_timer();
     InvalidateRect(g_app.hwnd, NULL, FALSE);
     set_tooltip_for_hover(g_app.hovered_session);
+}
+
+static int empty_view_state(void) {
+    if (g_app.row_count > 0) return 0;
+    if (!g_app.fetch_completed) return 1;
+    return g_app.last_error[0] ? 2 : 3;
+}
+
+static void refresh_received_view(int changed, int previous_empty_state) {
+    if (previous_empty_state != empty_view_state()) changed = 1;
+    if (!changed) return;
+    if (g_app.row_count <= 0) update_directory_column_width();
+    if (g_app.dragging) {
+        g_app.drag_refresh_pending = 1;
+    } else {
+        refresh_widget_view();
+    }
 }
 
 static void settle_dragged_window(void) {
@@ -3284,6 +3323,30 @@ static int alpha_blend_indicator_bitmap(
     }
     destination_x = rect->left - spread;
     destination_y = rect->top - spread;
+    if (g_app.software_frame_active && target_hdc == g_app.frame_buffer.hdc) {
+        RECT destination = {destination_x, destination_y,
+            destination_x + entry->bitmap_width, destination_y + entry->bitmap_height};
+        RECT clip;
+        if (!IntersectRect(&clip, &destination, &g_app.frame_clip)) return 1;
+        /* Tiny cached sprites are cheaper to composite in our persistent DIB
+         * than to submit a separate AlphaBlend GDI operation for every dot.
+         * Match AC_SRC_OVER's premultiplied, rounded /255 arithmetic. */
+        for (int y = clip.top; y < clip.bottom; ++y) {
+            unsigned char *dst = g_app.frame_buffer.bits +
+                ((size_t)y * g_app.frame_buffer.width + clip.left) * 4;
+            const unsigned char *src = (const unsigned char *)entry->bits +
+                ((size_t)(y - destination_y) * entry->bitmap_width +
+                    clip.left - destination_x) * 4;
+            for (int x = clip.left; x < clip.right; ++x, dst += 4, src += 4) {
+                unsigned inverse_alpha = 255 - src[3];
+                for (int channel = 0; channel < 3; ++channel) {
+                    unsigned value = dst[channel] * inverse_alpha + 128;
+                    dst[channel] = (unsigned char)(src[channel] + ((value + (value >> 8)) >> 8));
+                }
+            }
+        }
+        return 1;
+    }
     blend_function.BlendOp = AC_SRC_OVER;
     blend_function.BlendFlags = 0;
     blend_function.SourceConstantAlpha = 255;
@@ -3601,6 +3664,7 @@ static void fill_luminous_indicator(
         fallback_background,
         max_alpha
     );
+    if (g_app.software_frame_active) GdiFlush();
 }
 
 static void draw_status_indicator(HDC hdc, const RECT *rect, const char *status, COLORREF row_background) {
@@ -3834,6 +3898,22 @@ static void draw_outer_border(HDC hdc, const RECT *visible_client) {
     DeleteObject(brush);
 }
 
+static void cache_dynamic_indicator(const RECT *rect, int session_index, COLORREF background) {
+    DynamicIndicator *indicator;
+    RECT *bounds;
+    int spread = current_running_shadow_spread();
+    if (g_app.dynamic_indicator_count >= MAX_SESSIONS) return;
+    indicator = &g_app.dynamic_indicators[g_app.dynamic_indicator_count++];
+    indicator->rect = *rect;
+    indicator->bounds = *rect;
+    InflateRect(&indicator->bounds, spread, spread);
+    indicator->session_index = session_index;
+    indicator->background = background;
+    bounds = session_index >= 0 && is_waiting_status(g_app.sessions[session_index].status)
+        ? &g_app.waiting_bounds : &g_app.running_bounds;
+    UnionRect(bounds, bounds, &indicator->bounds);
+}
+
 static void paint_widget_static(HWND hwnd, HDC hdc) {
     RECT client;
     RECT visible_client;
@@ -3841,6 +3921,11 @@ static void paint_widget_static(HWND hwnd, HDC hdc) {
     HBRUSH row_background;
     HGDIOBJ old_font;
     int row;
+    /* Geometry only changes with the layout. Keep monitor queries, font
+     * metrics and row scans entirely out of steady animation frames. */
+    g_app.dynamic_indicator_count = 0;
+    SetRectEmpty(&g_app.running_bounds);
+    SetRectEmpty(&g_app.waiting_bounds);
     GetClientRect(hwnd, &client);
     visible_client = visible_rect_from_rect(&client);
     background = CreateSolidBrush(RGB(34, 34, 34));
@@ -3850,7 +3935,13 @@ static void paint_widget_static(HWND hwnd, HDC hdc) {
     SetTextColor(hdc, RGB(225, 225, 225));
     old_font = SelectObject(hdc, widget_font());
     if (g_app.row_count <= 0) {
+        RECT rect = status_indicator_rect(0, 0);
         draw_empty_state(hdc, &client, &visible_client);
+        if (empty_state_is_connecting()) {
+            cache_dynamic_indicator(&rect, -1, RGB(31, 33, 37));
+        } else {
+            draw_empty_state_indicator(hdc, &rect, RGB(31, 33, 37));
+        }
     }
     for (row = 0; row < g_app.row_count; row++) {
         RECT row_rect;
@@ -3897,34 +3988,31 @@ static void paint_widget_static(HWND hwnd, HDC hdc) {
             RECT rect = status_indicator_rect(row, indicator);
             if (!is_animated_status(g_app.sessions[session_index].status)) {
                 draw_status_indicator(hdc, &rect, g_app.sessions[session_index].status, row_color);
+            } else {
+                cache_dynamic_indicator(&rect, session_index, row_color);
             }
         }
     }
     SelectObject(hdc, old_font);
     draw_outer_border(hdc, &visible_client);
+    IntersectRect(&g_app.running_bounds, &g_app.running_bounds, &visible_client);
+    IntersectRect(&g_app.waiting_bounds, &g_app.waiting_bounds, &visible_client);
 }
 
 static void draw_widget_dynamic(HDC hdc) {
-    int row;
-    if (g_app.row_count <= 0) {
-        RECT indicator_rect = status_indicator_rect(0, 0);
-        draw_empty_state_indicator(hdc, &indicator_rect, RGB(31, 33, 37));
-    } else {
-        for (row = 0; row < g_app.row_count; row++) {
-            int indicator;
-            COLORREF row_color = row % 2 == 1 ? RGB(39, 39, 39) : RGB(34, 34, 34);
-            for (indicator = 0; indicator < g_app.rows[row].session_count; indicator++) {
-                int session_index = g_app.rows[row].session_indexes[indicator];
-                if (is_animated_status(g_app.sessions[session_index].status)) {
-                    RECT rect = status_indicator_rect(row, indicator);
-                    draw_status_indicator(
-                        hdc,
-                        &rect,
-                        g_app.sessions[session_index].status,
-                        row_color
-                    );
-                }
-            }
+    RECT clip;
+    if (g_app.software_frame_active) clip = g_app.frame_clip;
+    else GetClipBox(hdc, &clip);
+    for (int i = 0; i < g_app.dynamic_indicator_count; ++i) {
+        const DynamicIndicator *indicator = &g_app.dynamic_indicators[i];
+        int session_index = indicator->session_index;
+        RECT intersection;
+        if (!IntersectRect(&intersection, &indicator->bounds, &clip)) continue;
+        if (session_index < 0) {
+            draw_empty_state_indicator(hdc, &indicator->rect, indicator->background);
+        } else if (is_animated_status(g_app.sessions[session_index].status)) {
+            draw_status_indicator(hdc, &indicator->rect,
+                g_app.sessions[session_index].status, indicator->background);
         }
     }
 }
@@ -3954,6 +4042,8 @@ static int ensure_widget_buffer(
     HDC hdc;
     HBITMAP bitmap;
     HGDIOBJ old_bitmap;
+    void *bits = NULL;
+    BITMAPINFO info = {0};
     if (buffer == NULL || reference_hdc == NULL || width <= 0 || height <= 0) {
         return 0;
     }
@@ -3965,8 +4055,15 @@ static int ensure_widget_buffer(
     if (hdc == NULL) {
         return 0;
     }
-    bitmap = CreateCompatibleBitmap(reference_hdc, width, height);
-    if (bitmap == NULL) {
+    info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth = width;
+    info.bmiHeader.biHeight = -height;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+    bitmap = CreateDIBSection(reference_hdc, &info, DIB_RGB_COLORS, &bits, NULL, 0);
+    if (bitmap == NULL || bits == NULL) {
+        if (bitmap != NULL) DeleteObject(bitmap);
         DeleteDC(hdc);
         return 0;
     }
@@ -3982,20 +4079,26 @@ static int ensure_widget_buffer(
     buffer->old_bitmap = old_bitmap;
     buffer->width = width;
     buffer->height = height;
+    buffer->bits = bits;
     return 1;
 }
 
 static void paint_widget_buffered(HWND hwnd, HDC target_hdc) {
     RECT client;
+    RECT clip;
     int width;
     int height;
     int static_buffer_needs_repaint;
+    int clip_type;
     GetClientRect(hwnd, &client);
     width = client.right - client.left;
     height = client.bottom - client.top;
     if (width <= 0 || height <= 0) {
         return;
     }
+    clip_type = GetClipBox(target_hdc, &clip);
+    if (clip_type == ERROR || clip_type == NULLREGION ||
+        !IntersectRect(&clip, &clip, &client)) return;
     static_buffer_needs_repaint = g_app.static_buffer.hdc == NULL ||
         g_app.static_buffer.width < width || g_app.static_buffer.height < height;
     if (!ensure_widget_buffer(&g_app.static_buffer, target_hdc, width, height) ||
@@ -4011,20 +4114,52 @@ static void paint_widget_buffered(HWND hwnd, HDC target_hdc) {
         paint_widget_static(hwnd, g_app.static_buffer.hdc);
         g_app.static_buffer_dirty = 0;
     }
-    BitBlt(
-        g_app.frame_buffer.hdc,
-        0,
-        0,
-        width,
-        height,
-        g_app.static_buffer.hdc,
-        0,
-        0,
-        SRCCOPY
-    );
+    /* Finish queued GDI reads/writes before accessing DIB storage directly. */
+    GdiFlush();
+    /* Restore the damaged pixels before compositing: this also removes the
+     * previous, larger halo when the pulse shrinks. Preserve the rest of the
+     * frame, including text and the invisible side of a right-tucked panel. */
+    for (int y = clip.top; y < clip.bottom; ++y) {
+        memcpy(g_app.frame_buffer.bits + ((size_t)y * g_app.frame_buffer.width + clip.left) * 4,
+            g_app.static_buffer.bits + ((size_t)y * g_app.static_buffer.width + clip.left) * 4,
+            (size_t)rect_width(&clip) * 4);
+    }
+    g_app.frame_clip = clip;
+    g_app.software_frame_active = 1;
     draw_widget_dynamic(g_app.frame_buffer.hdc);
-    BitBlt(target_hdc, client.left, client.top, width, height,
-        g_app.frame_buffer.hdc, 0, 0, SRCCOPY);
+    g_app.software_frame_active = 0;
+    BitBlt(target_hdc, clip.left, clip.top, rect_width(&clip), rect_height(&clip),
+        g_app.frame_buffer.hdc, clip.left, clip.top, SRCCOPY);
+    /* Only acknowledge a pulse if its whole dirty area was painted. An expose
+     * of one row must not suppress the next animation of another row. */
+    if (clip.left <= g_app.running_bounds.left && clip.top <= g_app.running_bounds.top &&
+        clip.right >= g_app.running_bounds.right && clip.bottom >= g_app.running_bounds.bottom)
+        g_app.painted_running_pulse = quantized_pulse_level(running_pulse_level());
+    if (clip.left <= g_app.waiting_bounds.left && clip.top <= g_app.waiting_bounds.top &&
+        clip.right >= g_app.waiting_bounds.right && clip.bottom >= g_app.waiting_bounds.bottom)
+        g_app.painted_waiting_pulse = quantized_pulse_level(waiting_pulse_level());
+}
+
+static void redraw_animation_frame(HWND hwnd) {
+    int changed = 0;
+    if (g_app.static_buffer_dirty) {
+        InvalidateRect(hwnd, NULL, FALSE);
+        changed = 1;
+    } else {
+        if (!IsRectEmpty(&g_app.running_bounds) &&
+            g_app.painted_running_pulse != quantized_pulse_level(running_pulse_level())) {
+            InvalidateRect(hwnd, &g_app.running_bounds, FALSE);
+            changed = 1;
+        }
+        if (!IsRectEmpty(&g_app.waiting_bounds) &&
+            g_app.painted_waiting_pulse != quantized_pulse_level(waiting_pulse_level())) {
+            InvalidateRect(hwnd, &g_app.waiting_bounds, FALSE);
+            changed = 1;
+        }
+    }
+    /* Keep the high resolution clock for 120 Hz motion, but do not submit an
+     * identical quantized pulse or repaint the directory column. */
+    if (changed) UpdateWindow(hwnd);
 }
 
 static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
@@ -4116,7 +4251,7 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
                 return 0;
             }
             advance_edge_tuck_animation();
-            InvalidateRect(hwnd, NULL, FALSE);
+            redraw_animation_frame(hwnd);
             update_animation_timer();
         }
         return 0;
@@ -4127,7 +4262,7 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
             return 0;
         }
         advance_edge_tuck_animation();
-        RedrawWindow(hwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW | RDW_NOERASE);
+        redraw_animation_frame(hwnd);
         update_animation_timer();
         InterlockedExchange(&g_app.animation_frame_pending, 0);
         return 0;
@@ -4135,6 +4270,8 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
         return 1;
     case WM_FETCH_DONE: {
         FetchResult *result = (FetchResult *)lparam;
+        int changed = 0;
+        int previous_empty_state = empty_view_state();
         last_http_result_tick = GetTickCount64();
         diagnostics_log("http_dispatch result_generation=%ld current_generation=%ld ws_connected=%d ok=%d sessions=%d",
             result ? result->fetch_generation : -1L, g_app.fetch_generation,
@@ -4180,23 +4317,20 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
                     apply_http_result = 0;
                 }
                 if (apply_http_result) {
-                    apply_successful_fetch_result(result);
+                    changed = apply_successful_fetch_result(result);
                 }
             } else {
                 g_app.empty_success_count = 0;
                 copy_ascii(g_app.last_error, sizeof(g_app.last_error), result->error);
             }
         }
-        log_display_state("http_display_after_dispatch");
+        if (changed || previous_empty_state != empty_view_state())
+            log_display_state("http_display_after_dispatch");
         if (result != NULL) {
             HeapFree(GetProcessHeap(), 0, result);
         }
         InterlockedExchange(&g_app.fetching, 0);
-        if (g_app.dragging) {
-            g_app.drag_refresh_pending = 1;
-        } else {
-            refresh_widget_view();
-        }
+        refresh_received_view(changed, previous_empty_state);
         return 0;
     }
     case WM_WEBSOCKET_CONNECTED: {
@@ -4284,18 +4418,16 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
                     }
                 }
                 if (apply_result) {
-                    apply_successful_fetch_result(result);
-                    if (g_app.dragging) {
-                        g_app.drag_refresh_pending = 1;
-                    } else {
-                        refresh_widget_view();
-                    }
+                    int previous_empty_state = empty_view_state();
+                    int changed = apply_successful_fetch_result(result);
+                    if (changed || previous_empty_state != empty_view_state())
+                        log_display_state("ws_display_after_dispatch");
+                    refresh_received_view(changed, previous_empty_state);
                 }
             }
             if (result != NULL) {
                 HeapFree(GetProcessHeap(), 0, result);
             }
-            log_display_state("ws_display_after_dispatch");
             free(json_data);
         }
         return 0;
@@ -4425,6 +4557,13 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
     case WM_SIZE:
         g_app.static_buffer_dirty = 1;
         update_tool_rect();
+        return 0;
+    case WM_FONTCHANGE:
+    case WM_DISPLAYCHANGE:
+        update_display_font();
+        clear_indicator_bitmap_cache();
+        update_directory_column_width();
+        refresh_widget_view();
         return 0;
     case WM_MOUSEWHEEL:
         cancel_edge_tuck_delay();

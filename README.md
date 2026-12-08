@@ -1472,6 +1472,13 @@ Claude Code、Qoder、Pi 与 Paseo 任务会并列显示在同一张表里，圆
 与右侧状态圆点中心对齐。墨迹测量结果只在目录行、空状态或显示字号变化时更新，不会
 在收展和呼吸动画的每一帧重复测量。
 
+字体高度和动态圆点位置也按布局缓存；呼吸动画只恢复并重绘光晕覆盖的区域，量化后
+相同的动画帧直接跳过。目录文字、静态圆点和右侧收纳时不可见的区域不会随呼吸反复
+复制。保持 8 毫秒动画调度和原有呼吸周期，停止动画时释放高精度计时器；收到相同会话
+快照时跳过窗口重排和绘制。字号、字体或显示设置改变时会重建相应缓存。
+动态光晕在复用的位图内存中合成，使用与 Windows `AlphaBlend` 相同的预乘透明度舍入
+规则，每帧最后只向窗口复制一次，减少小圆点带来的系统绘图调用。
+
 每行最左侧使用彩色竖条区分服务器，目录名前不再添加服务器名前缀。颜色从象牙白、洋
 红、青绿、亮紫和淡兰花紫组成的高分离度预设色板中选择，避开状态标识使用的蓝色、琥珀
 色、绿色、红色及相近颜色。四种状态圆点已经占掉了蓝、琥珀、绿、红，因此服务器色板只
@@ -1627,8 +1634,26 @@ Python 全套测试包含网页 URL token 鉴权、资源边界与原有 API 兼
 覆盖断线恢复、过期数据清理、后端实例切换、旧消息拒收、鉴权失效、轮询回退，以及 Pi
 事件到四种状态、等待提示、非 TUI 排除和正文不落盘。
 
-Windows 前端的环境无关逻辑测试（C 语言）：
+Windows 前端的环境无关检查：
 
 ```bash
 PYTHONPATH=src python3 tests/test_widget_animation.py
 ```
+
+原生绘制回归与基准需要 Windows，或能直接运行 `.exe` 的 WSL。已安装 MinGW 时运行
+`make -C windows/AgentMonitorWidget render-smoke`；使用构建脚本的私有工具链时：
+
+```bash
+widget_tools="${AGENT_MONITOR_MINGW_CACHE:-/tmp/agent-monitor-mingw}/root/usr"
+PATH="$widget_tools/bin:$PATH" \
+CC="$widget_tools/bin/x86_64-w64-mingw32-gcc-posix" \
+BINUTILS_DIR="$widget_tools/bin" \
+MINGW_INCLUDE_DIR="$widget_tools/x86_64-w64-mingw32/include" \
+  make -C windows/AgentMonitorWidget render-smoke
+```
+
+测试使用合成会话和固定动画时钟，不访问服务或真实配置。它检查局部重绘与完整重绘
+逐像素一致、光晕收缩后的清除、遮挡后重绘、字号缓存失效和快照／连续空响应处理；
+同时报告不同会话数量及收纳布局下的绘制耗时、字体测量次数和画面哈希。测试程序留
+在 `build/`，不进入 exe + INI 发布目录。CPU 基准受机器、窗口布局及会话数量影响，
+应在相同条件下比较，不将绘制耗时倍数当作整个进程的 CPU 降幅。

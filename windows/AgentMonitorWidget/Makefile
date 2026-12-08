@@ -48,7 +48,13 @@ endif
 $(TARGET): $(OBJECTS)
 	$(CC) $(OBJECTS) $(LDFLAGS) -o $@
 
+$(BUILDDIR)/render-smoke.exe: ../../tests/widget_render_smoke.c $(SRCDIR)/main.c $(SRCDIR)/websocket.c $(SRCDIR)/diagnostics.c $(SRCDIR)/websocket.h $(SRCDIR)/diagnostics.h | $(BUILDDIR)
+	$(CC) $(CFLAGS) ../../tests/widget_render_smoke.c $(SRCDIR)/websocket.c $(SRCDIR)/diagnostics.c $(filter-out -mwindows -municode,$(LDFLAGS)) -o $@
+
+render-smoke: $(BUILDDIR)/render-smoke.exe
+	./$(BUILDDIR)/render-smoke.exe
+
 clean:
 	rm -rf $(BUILDDIR) $(TARGET)
 
-.PHONY: all clean
+.PHONY: all clean render-smoke

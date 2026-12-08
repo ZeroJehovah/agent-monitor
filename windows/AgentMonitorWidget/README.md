@@ -84,10 +84,19 @@ status bar, between status bars, and from the final status bar to the right
 border. The right-click menu has a
 checked edge-tuck option; clearing it disables automatic tucking.
 
-The running and softened indicators use cached premultiplied DIB sprites with
-`AlphaBlend`; the static panel and per-frame buffers are reused instead of
-being recreated for every animation frame. The `msimg32` system library is
-therefore required by the Windows build.
+The running and softened indicators use cached premultiplied DIB sprites.
+Animated sprites are composited directly into a reusable DIB, with one final
+GDI blit to the window; static sprites retain `AlphaBlend`. The static panel and
+frame buffers are reused instead of being recreated for every animation frame.
+The `msimg32` system library remains required by the Windows build.
+
+Font height and animated indicator geometry are cached until the layout or font
+changes. Breathing only restores and repaints its halo bounds, and skips repeated
+quantized frames, while preserving the 8 ms scheduler and both pulse periods.
+Unchanged snapshots do not resize or repaint the panel. A native regression and
+benchmark harness is available through `make render-smoke` on Windows/WSL with
+MinGW configured (see the root README for the private toolchain command). It uses
+synthetic data and checks partial paints against complete frames pixel by pixel.
 
 When there are no session rows, the widget uses a dedicated single-row empty
 state instead of a border-only rectangle. It shows `正在连接` before the first

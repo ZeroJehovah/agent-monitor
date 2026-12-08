@@ -41,7 +41,7 @@ class WidgetConfigTests(unittest.TestCase):
         self.assertGreaterEqual(int(confirmations.group(1)), 3)
 
         apply_result = source[source.index(
-            "static void apply_successful_fetch_result"
+            "static int apply_successful_fetch_result"
         ) :]
         apply_result = apply_result[: apply_result.index("static int start_websocket_connection")]
         self.assertIn("g_app.empty_success_count++;", apply_result)
