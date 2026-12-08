@@ -40,6 +40,34 @@ def _existing(path: Path) -> bytes | None:
     return payload
 
 
+def extension_status(agent_dir: Path | None = None) -> dict:
+    """Report whether the installed extension matches the packaged one.
+
+    The result stays non-secret: one path and a bounded detail label. A stale
+    extension keeps writing to its own snapshot directory, so an upgrade that
+    renamed that directory would otherwise look like "no Pi sessions".
+    """
+    directory = (agent_dir or default_pi_agent_dir()).expanduser()
+    path = extension_path(directory)
+    try:
+        packaged = extension_source()
+    except (OSError, ValueError):
+        return {"path": str(path), "current": False, "detail": "packaged_unavailable"}
+    try:
+        installed = _existing(path)
+    except ValueError:
+        return {"path": str(path), "current": False, "detail": "unusable"}
+    except OSError:
+        return {"path": str(path), "current": False, "detail": "unreadable"}
+    if installed is None:
+        detail = "missing"
+    elif installed == packaged:
+        detail = "current"
+    else:
+        detail = "outdated"
+    return {"path": str(path), "current": detail == "current", "detail": detail}
+
+
 def install_extension(agent_dir: Path) -> bool:
     path = extension_path(agent_dir)
     payload = extension_source()
@@ -79,9 +107,9 @@ def main(argv: list[str] | None = None) -> int:
     directory = args.agent_dir.expanduser()
     try:
         if args.check:
-            current = _existing(extension_path(directory)) == extension_source()
-            print("Pi extension: " + ("current" if current else "missing or outdated"))
-            return 0 if current else 1
+            status = extension_status(directory)
+            print(f"Pi extension: {status['detail']} ({status['path']})")
+            return 0 if status["current"] else 1
         if args.uninstall:
             changed = uninstall_extension(directory)
             state = "uninstalled" if changed else "not installed"

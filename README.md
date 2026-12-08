@@ -632,11 +632,19 @@ Pi 默认不会显示，因为它没有可被零配置读取的精确生命周�
 调用和无 TTY 的 worker 不显示。若自定义了 `XDG_STATE_HOME`，Pi 和采集器必须使用相同
 的绝对路径。
 
-本机 `/healthz` 的 `pi_state` 给出状态目录、是否存在以及文件数量，不含会话内容：
+> 升级后必须重新执行安装器。旧扩展只认识它构建时的快照目录，会继续把记录写到监控
+> 已不再读取的位置；从重启到重新安装之间，Pi 行会静默消失。
+
+本机 `/healthz` 的 `pi_state` 给出状态目录、是否存在、文件数量，以及已安装扩展与打包
+版本的比对结果（`healthy`、`extension.detail` 为 `current`/`missing`/`outdated`/
+`unusable`/`unreadable`/`packaged_unavailable`），不含会话内容：
 
 ```bash
-curl -s http://127.0.0.1:8765/healthz | python3 -m json.tool | grep -A 4 pi_state
+curl -s http://127.0.0.1:8765/healthz | python3 -m json.tool | grep -A 12 pi_state
 ```
+
+扩展未安装时 `extension.detail` 为 `missing` 且仍计为健康（Pi 是可以不用的可选监控）；
+已安装但内容与打包版本不一致时为 `outdated`，`remedy` 会直接给修复命令。
 
 ### 监测 Paseo 任务
 
@@ -1358,6 +1366,8 @@ Qoder 这条路径同样不涉及 hook，排查顺序如下：
 
 - Pi：执行 `./bin/agent-monitor-install-pi-extension --check`，并在 Pi 中 `/reload` 或重启；
   `/healthz` 的 `pi_state.record_count` 为 0 时说明扩展未加载或没有提交过工作。
+  `pi_state.extension.detail` 为 `outdated` 则说明装的是旧版本扩展（典型场景是项目重命名
+  或快照目录变更后没有重装），它写入的位置已不再被读取，按 `remedy` 重装即可。
 
 反过来，某一行长时间停在 `待确认`：Codex 侧最可能是被批准的命令跑得很久且期间不写
 rollout 记录（见「Codex 待确认判定」的已知取舍）；OpenCode 侧的遗留标记会在 6 小时后

@@ -174,6 +174,42 @@ class PiStateTests(unittest.TestCase):
             )
             self.assertEqual(pi_state_health()["record_count"], 0)
 
+    def test_health_reports_installed_extension_state(self) -> None:
+        agent_dir = self.state_dir / "agent"
+        with patch.dict(
+            os.environ,
+            {
+                "XDG_STATE_HOME": str(self.state_dir),
+                "PI_CODING_AGENT_DIR": str(agent_dir),
+            },
+        ):
+            from agent_monitor.install_pi_extension import (
+                MARKER,
+                extension_path,
+                install_extension,
+            )
+
+            missing = pi_state_health()
+            self.assertTrue(missing["healthy"])
+            self.assertEqual(missing["extension"]["detail"], "missing")
+            self.assertNotIn("remedy", missing)
+
+            install_extension(agent_dir)
+            current = pi_state_health()
+            self.assertTrue(current["healthy"])
+            self.assertEqual(current["extension"]["detail"], "current")
+            self.assertEqual(current["extension"]["path"], str(extension_path(agent_dir)))
+            self.assertEqual(current["record_count"], 0)
+
+            # A pre-rename extension keeps writing to its own snapshot path,
+            # so health must flag the mismatch instead of reporting silence.
+            extension_path(agent_dir).write_bytes(MARKER + b"// stale build\n")
+            stale = pi_state_health()
+            self.assertFalse(stale["healthy"])
+            self.assertEqual(stale["extension"]["detail"], "outdated")
+            self.assertIn("agent-monitor-install-pi-extension", stale["remedy"])
+            self.assertNotIn("record_count", stale["remedy"])
+
     def test_node_entrypoint_and_tty_requirements_are_exact(self) -> None:
         node_pi = replace(
             self.process,

@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
 
+from .install_pi_extension import extension_status
 from .models import (
     ProcessInfo, STATUS_FAILURE, STATUS_RUNNING, STATUS_SUCCESS, STATUS_WAITING,
 )
@@ -131,5 +132,25 @@ def pi_state_health() -> dict:
                     count += 1
     except OSError:
         pass
-    return {"state_dir": str(directory), "state_dir_exists": directory.is_dir(),
-            "record_count": count}
+    # A stale extension keeps writing to the directory it was built for, which
+    # looks exactly like "Pi never submitted work" while records pile up
+    # somewhere the monitor no longer reads. Compare installed bytes with the
+    # packaged ones so that state is visible without reading any session data.
+    extension = extension_status()
+    healthy = extension["detail"] in {"current", "missing"}
+    payload = {
+        "state_dir": str(directory),
+        "state_dir_exists": directory.is_dir(),
+        "record_count": count,
+        "healthy": healthy,
+        "extension": extension,
+    }
+    if extension["detail"] == "outdated":
+        payload["remedy"] = (
+            "run agent-monitor-install-pi-extension, then /reload or restart Pi"
+        )
+    elif not healthy:
+        payload["remedy"] = (
+            "move the unowned extension file away, then install the packaged one"
+        )
+    return payload
