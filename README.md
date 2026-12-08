@@ -31,6 +31,15 @@ agent-monitor/                 # 父目录，不是 Git 仓库
 以及 `CodexMonitorWidget.exe`／`CodexMonitorWidget.ini` 与现有注册表设置。
 本文后续出现的这些旧标识均是兼容接口；它们与新入口使用同一份数据。
 
+项目部署目录使用 `agent-monitor`。从旧目录迁移时，先备份配置、停止本项目进程，
+再移动目录并修正所有入口：Linux 的 systemd `WorkingDirectory`、`PYTHONPATH`、
+覆盖配置、Hook、启动脚本和链接；Windows 的登录启动快捷方式、目标路径、工作目录，
+以及存在的 Run 项和计划任务。保留原 INI、env、服务启用状态和面板设置，随后通过
+实际自启动入口重新启动，并核验进程路径、本机健康和聚合器的新快照。
+已打开会话需要旧路径时，可暂留 Linux 兼容软链接；新的服务和启动配置必须指向新目录。
+修改 Codex Hook 命令后，仍需在 Codex 内通过 `/hooks` review/trust，不能通过改写
+信任记录来跳过。
+
 
 ## 功能
 
