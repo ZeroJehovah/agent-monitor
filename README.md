@@ -1,6 +1,36 @@
-# codex-cli-monitor
+# Agent Monitor
 
-`codex-cli-monitor` 是一个用于观察本机 Codex CLI、OpenCode CLI、Claude Code CLI、Qoder CLI 和 Paseo 任务运行状态的小工具。它的目标是低侵入地显示当前打开了多少个会话，并把每个会话归类为少量可直接使用的状态。
+`agent-monitor`（原 `codex-cli-monitor`）是一个用于观察本机 Codex CLI、OpenCode CLI、Claude Code CLI、Qoder CLI 和 Paseo 任务运行状态的小工具。它的目标是低侵入地显示当前打开了多少个会话，并把每个会话归类为少量可直接使用的状态。
+
+## 项目名称与工作区
+
+项目现名为 **Agent Monitor**，源码仓库为
+[ZeroJehovah/agent-monitor](https://github.com/ZeroJehovah/agent-monitor)。
+安装后的主命令为 `agent-monitor`，源码目录可直接运行 `./bin/agent-monitor`
+或 `PYTHONPATH=src python3 -m agent_monitor`。
+
+维护工作区使用两个独立仓库：
+
+```text
+agent-monitor/                 # 父目录，不是 Git 仓库
+├── AGENTS.md -> docs/AGENTS.md # 本机项目约束入口
+├── docs/                      # 私有需求、计划与内部文档仓库
+└── src/                       # 本源码仓库
+    ├── pyproject.toml
+    ├── src/agent_monitor/     # 新命令与模块入口
+    └── src/codex_cli_monitor/ # 兼容现有集成的实现
+```
+
+本文中的运行、构建和部署命令均在**源码仓库根目录**执行；双仓库工作区下先
+`cd src`。直接克隆本公开仓库即可独立运行、构建和测试，无需私有文档。
+开发检查见 [DEVELOPMENT.md](DEVELOPMENT.md)。
+
+为让现有部署继续工作，保留 `codex-monitor`、`python -m codex_cli_monitor`、
+`CODEX_MONITOR_*` 环境变量、Codex/OpenCode Hook 名称及插件 ID、
+`codex-monitor-*.service`、`/etc/codex-cli-monitor/`、用户配置和状态目录，
+以及 `CodexMonitorWidget.exe`／`CodexMonitorWidget.ini` 与现有注册表设置。
+本文后续出现的这些旧标识均是兼容接口；它们与新入口使用同一份数据。
+
 
 ## 功能
 
@@ -296,31 +326,31 @@ JSONL，并只用进程启动后的结构化 `task_started` 识别直接 Goal �
 直接在项目目录运行：
 
 ```bash
-PYTHONPATH=src python3 -m codex_cli_monitor
+PYTHONPATH=src python3 -m agent_monitor
 ```
 
 输出 JSON：
 
 ```bash
-PYTHONPATH=src python3 -m codex_cli_monitor --json
+PYTHONPATH=src python3 -m agent_monitor --json
 ```
 
 `--sample-window` 仅作为旧脚本兼容参数保留；当前扫描始终是单次进程快照：
 
 ```bash
-PYTHONPATH=src python3 -m codex_cli_monitor --sample-window 0
+PYTHONPATH=src python3 -m agent_monitor --sample-window 0
 ```
 
 每 2 秒刷新一次：
 
 ```bash
-PYTHONPATH=src python3 -m codex_cli_monitor --watch 2
+PYTHONPATH=src python3 -m agent_monitor --watch 2
 ```
 
 常驻后台运行 API 服务：
 
 ```bash
-PYTHONPATH=src python3 -m codex_cli_monitor --daemon
+PYTHONPATH=src python3 -m agent_monitor --daemon
 ```
 
 默认监听：
@@ -332,13 +362,13 @@ http://127.0.0.1:8765
 停止后台服务：
 
 ```bash
-PYTHONPATH=src python3 -m codex_cli_monitor --stop
+PYTHONPATH=src python3 -m agent_monitor --stop
 ```
 
 前台运行 API 服务，便于调试：
 
 ```bash
-PYTHONPATH=src python3 -m codex_cli_monitor --serve --host 127.0.0.1 --port 8765 --ws-enabled
+PYTHONPATH=src python3 -m agent_monitor --serve --host 127.0.0.1 --port 8765 --ws-enabled
 ```
 
 查询会话状态：
@@ -376,13 +406,13 @@ API 会返回每个 Codex 进程的主状态、目录和启动时间，示例字
 指定 Codex 本地状态目录：
 
 ```bash
-PYTHONPATH=src python3 -m codex_cli_monitor --codex-home ~/.codex
+PYTHONPATH=src python3 -m agent_monitor --codex-home ~/.codex
 ```
 
 ### 监测 OpenCode CLI
 
 同一个二进制也会自动监测 OpenCode CLI。只要 `opencode` 进程在运行、且
-`~/.local/share/opencode/opencode.db` 存在，`codex-monitor --json` 和 HTTP API
+`~/.local/share/opencode/opencode.db` 存在，`agent-monitor --json` 和 HTTP API
 就会把 OpenCode 会话与 Codex 会话一同返回（带 `cli_type: "opencode"`）：
 
 ```json
@@ -403,7 +433,7 @@ PYTHONPATH=src python3 -m codex_cli_monitor --codex-home ~/.codex
 运行 CLI 表格：
 
 ```bash
-PYTHONPATH=src python3 -m codex_cli_monitor
+PYTHONPATH=src python3 -m agent_monitor
 ```
 
 表格会多出一列 `CLI`（`codex`、`opencode`、`claude` 或 `qoder`）和一列 `WAITING FOR`：只有
@@ -465,7 +495,7 @@ OpenCode 的 hook 配置在其 `~/.config/opencode/opencode.json` 中，与 Code
 ### 监测 Claude Code CLI
 
 同一个二进制也会自动监测 Claude Code CLI，**无需任何安装或配置步骤**。只要
-`claude` 进程在运行、且它已经提交过至少一轮提示词，`codex-monitor --json` 和 HTTP API
+`claude` 进程在运行、且它已经提交过至少一轮提示词，`agent-monitor --json` 和 HTTP API
 就会把 Claude Code 会话与 Codex/OpenCode/Qoder 会话一同返回（带 `cli_type: "claude"`）：
 
 ```json
@@ -477,7 +507,7 @@ OpenCode 的 hook 配置在其 `~/.config/opencode/opencode.json` 中，与 Code
       "status": "待确认",
       "waiting_reason": "plan approval",
       "cli_type": "claude",
-      "directory": "/opt/dev/projects/personal/codex-cli-monitor",
+      "directory": "/work/agent-monitor",
       "started_at": 1782475200.0
     }
   ]
@@ -487,7 +517,7 @@ OpenCode 的 hook 配置在其 `~/.config/opencode/opencode.json` 中，与 Code
 运行 CLI 表格：
 
 ```bash
-PYTHONPATH=src python3 -m codex_cli_monitor
+PYTHONPATH=src python3 -m agent_monitor
 ```
 
 Claude Code 会话的 `binding_method` 固定为 `claude_session_registration`，
@@ -498,7 +528,7 @@ Claude Code 会话的 `binding_method` 固定为 `claude_session_registration`�
 程即可（systemd 部署时写进 `/etc/codex-cli-monitor/collector.env` 或 `aggregator.env`）：
 
 ```bash
-CLAUDE_CONFIG_DIR=/custom/claude PYTHONPATH=src python3 -m codex_cli_monitor
+CLAUDE_CONFIG_DIR=/custom/claude PYTHONPATH=src python3 -m agent_monitor
 ```
 
 `/healthz` 中的 `claude_state` 字段用于排查这条路径，包含解析出的 home 路径、
@@ -529,7 +559,7 @@ curl -s http://127.0.0.1:8765/healthz | python3 -m json.tool | grep -A 6 claude_
       "status": "待确认",
       "waiting_reason": "Bash",
       "cli_type": "qoder",
-      "directory": "/opt/dev/projects/personal/codex-cli-monitor",
+      "directory": "/work/agent-monitor",
       "started_at": 1782475200.0
     }
   ]
@@ -545,7 +575,7 @@ Qoder 默认使用 `~/.qoder-cn`（CN 构建）或 `~/.qoder`（国际构建）�
 变量提供给监控进程（systemd 部署时写进 `collector.env` 或 `aggregator.env`）：
 
 ```bash
-QODER_CONFIG_DIR=/custom/qoder PYTHONPATH=src python3 -m codex_cli_monitor
+QODER_CONFIG_DIR=/custom/qoder PYTHONPATH=src python3 -m agent_monitor
 ```
 
 `/healthz` 中的 `qoder_state` 字段用于排查这条路径，包含解析出的 home 路径、`logs`/
@@ -626,8 +656,8 @@ timedatectl status
 在 VPS 和每台采集服务器 clone 仓库：
 
 ```bash
-git clone https://github.com/ZeroJehovah/codex-cli-monitor.git
-cd codex-cli-monitor
+git clone https://github.com/ZeroJehovah/agent-monitor.git
+cd agent-monitor
 ```
 
 仓库跟踪两个 Linux 部署脚本模板和一个 Windows 配置模板：
@@ -1097,7 +1127,7 @@ systemd 服务直接使用 clone 仓库中的 `src`。更新代码后必须重�
 VPS：
 
 ```bash
-cd /path/to/codex-cli-monitor
+cd /path/to/agent-monitor
 git pull --ff-only
 ./bin/codex-monitor-install-hooks
 ./bin/codex-monitor-install-hooks --check
@@ -1108,7 +1138,7 @@ sudo systemctl status codex-monitor-aggregator.service
 采集服务器：
 
 ```bash
-cd /path/to/codex-cli-monitor
+cd /path/to/agent-monitor
 git pull --ff-only
 ./bin/codex-monitor-install-hooks
 ./bin/codex-monitor-install-hooks --check

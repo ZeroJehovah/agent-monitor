@@ -98,7 +98,7 @@ WorkingDirectory=$REPO_ROOT
 Environment=$(systemd_quote "HOME=$SERVICE_HOME")
 Environment=$(systemd_quote "PYTHONPATH=$REPO_ROOT/src")
 EnvironmentFile=$ENV_FILE
-ExecStart=$(systemd_quote "$PYTHON_BIN") -m codex_cli_monitor --serve --aggregate --host $LISTEN_HOST --port $LISTEN_PORT --remote-ttl $REMOTE_TTL --cache-seconds $LOCAL_CACHE_SECONDS --ws-enabled
+ExecStart=$(systemd_quote "$PYTHON_BIN") -m agent_monitor --serve --aggregate --host $LISTEN_HOST --port $LISTEN_PORT --remote-ttl $REMOTE_TTL --cache-seconds $LOCAL_CACHE_SECONDS --ws-enabled
 Restart=on-failure
 RestartSec=2
 TimeoutStopSec=15
@@ -136,9 +136,9 @@ fi
 
 # 停止旧的自管 daemon，避免它占用同一个端口或 PID 文件。
 if [[ "$SERVICE_USER" == "$(id -un)" ]]; then
-  HOME="$SERVICE_HOME" PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m codex_cli_monitor --stop || true
+  HOME="$SERVICE_HOME" PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m agent_monitor --stop || true
 else
-  "${SUDO[@]}" -u "$SERVICE_USER" env HOME="$SERVICE_HOME" PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m codex_cli_monitor --stop || true
+  "${SUDO[@]}" -u "$SERVICE_USER" env HOME="$SERVICE_HOME" PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m agent_monitor --stop || true
 fi
 
 "${SUDO[@]}" systemctl disable --now codex-monitor-collector.service 2>/dev/null || true

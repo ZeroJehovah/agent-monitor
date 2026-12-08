@@ -4,6 +4,7 @@ import argparse
 import copy
 import json
 import os
+import shlex
 import shutil
 import stat
 import sys
@@ -251,7 +252,7 @@ def check_hooks(
         installed.append(event_name)
         if event_name not in expected:
             unexpected.append(event_name)
-        elif commands != [expected_commands[event_name]]:
+        elif len(commands) != 1 or not _same_hook_command(commands[0], expected_commands[event_name]):
             stale.append(event_name)
     missing = sorted(set(expected) - set(installed))
     disabled = _hooks_explicitly_disabled(config_path or hooks_path.with_name("config.toml"))
@@ -278,6 +279,33 @@ def check_hooks(
         command_path_valid,
         detail,
     )
+
+
+def _same_hook_command(actual: str, expected: str) -> bool:
+    """Accept a relocated checkout's symlink without rewriting trusted hooks.
+
+    Every shell token must match, except that PYTHONPATH may name an existing
+    symlink to the same directory. Never evaluate commands or relax arguments.
+    """
+    if actual == expected:
+        return True
+    try:
+        actual_parts = shlex.split(actual)
+        expected_parts = shlex.split(expected)
+        if len(actual_parts) != len(expected_parts):
+            return False
+        for actual_part, expected_part in zip(actual_parts, expected_parts):
+            if actual_part == expected_part:
+                continue
+            if not (actual_part.startswith("PYTHONPATH=") and expected_part.startswith("PYTHONPATH=")):
+                return False
+            actual_path = Path(actual_part.removeprefix("PYTHONPATH="))
+            expected_path = Path(expected_part.removeprefix("PYTHONPATH="))
+            if actual_path.resolve(strict=True) != expected_path.resolve(strict=True):
+                return False
+        return True
+    except (OSError, ValueError, RuntimeError):
+        return False
 
 
 def _read_hooks_config(path: Path) -> tuple[dict[str, Any], bool]:

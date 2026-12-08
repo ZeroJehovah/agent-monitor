@@ -27,8 +27,8 @@ export PYTHONPATH="$REPO_ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/codex-cli-monitor"
 SERVER_ID="${CODEX_MONITOR_SERVER_ID:-$(hostname -s)}"
 
-"$PYTHON_BIN" -m codex_cli_monitor --stop --pid-file "$STATE_DIR/codex-monitor.pid"
-exec "$PYTHON_BIN" -m codex_cli_monitor \
+"$PYTHON_BIN" -m agent_monitor --stop --pid-file "$STATE_DIR/codex-monitor.pid"
+exec "$PYTHON_BIN" -m agent_monitor \
   --serve --daemon --ws-enabled \
   --host "${CODEX_MONITOR_LOCAL_HOST:-127.0.0.1}" \
   --port "${CODEX_MONITOR_LOCAL_PORT:-8765}" \

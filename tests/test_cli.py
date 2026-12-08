@@ -3,15 +3,29 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
 
-from codex_cli_monitor.cli import main
+from codex_cli_monitor.cli import _is_monitor_api_process, main
 from codex_cli_monitor.hook_state import append_hook_event
 
 
 class CliTests(unittest.TestCase):
+    def test_stop_recognizes_current_and_legacy_daemons_only(self) -> None:
+        for module in ("agent_monitor", "codex_cli_monitor"):
+            with self.subTest(module=module), patch.object(
+                Path, "read_bytes", return_value=f"python3\0-m\0{module}\0--serve\0".encode(),
+            ):
+                self.assertTrue(_is_monitor_api_process(123))
+        for command in (
+            b"python3\0-m\0unrelated\0--serve\0--log-file\0codex_cli_monitor.log\0",
+            b"python3\0-m\0agent_monitor\0--json\0",
+        ):
+            with patch.object(Path, "read_bytes", return_value=command):
+                self.assertFalse(_is_monitor_api_process(123))
+
     def test_json_output_includes_codex_state_metadata(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -122,7 +136,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result, 0)
         self.assertIn("Open CLI sessions: 0", text)
         self.assertIn(
-            "No open Codex, OpenCode, or Claude Code CLI sessions found.",
+            "No open agent sessions found.",
             text,
         )
 

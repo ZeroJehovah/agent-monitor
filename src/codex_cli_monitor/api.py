@@ -216,7 +216,7 @@ def make_api_handler(
     provider = provider or LocalSessionProvider(config)
 
     class CodexMonitorApiHandler(BaseHTTPRequestHandler):
-        server_version = "codex-cli-monitor"
+        server_version = "agent-monitor"
         protocol_version = "HTTP/1.1"
 
         def handle(self) -> None:
@@ -290,7 +290,7 @@ def make_api_handler(
             if parsed.path == "/api":
                 self._send_json(
                     {
-                        "name": "codex-cli-monitor",
+                        "name": "agent-monitor",
                         "mode": "aggregator" if config.aggregate else "collector",
                         "endpoints": [
                             "/api/sessions",

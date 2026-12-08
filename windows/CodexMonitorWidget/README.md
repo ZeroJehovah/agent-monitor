@@ -1,13 +1,13 @@
-# CodexMonitorWidget
+# Agent Monitor Windows Widget
 
-Native Win32 floating status widget for `codex-cli-monitor`. The widget is
+Native Win32 floating status widget for `agent-monitor`. The widget is
 single-instance per Windows logon session; launching it again while it is
 already running exits immediately without opening another floating panel.
 
 Run the monitor API first from Linux or WSL:
 
 ```bash
-PYTHONPATH=src python3 -m codex_cli_monitor --serve --ws-enabled
+PYTHONPATH=src python3 -m agent_monitor --serve --ws-enabled
 ```
 
 Build from Linux/WSL with MinGW-w64:

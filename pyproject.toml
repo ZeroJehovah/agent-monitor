@@ -3,16 +3,17 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "codex-cli-monitor"
+name = "agent-monitor"
 version = "0.2.0"
-description = "Low-intrusion local collector and multi-server monitor for Codex, OpenCode, Claude Code, and Qoder CLI."
+description = "Low-intrusion session monitoring for Codex, OpenCode, Claude Code, Qoder, and Paseo."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "codex-cli-monitor contributors" }]
+authors = [{ name = "agent-monitor contributors" }]
 dependencies = []
 
 [project.scripts]
+agent-monitor = "agent_monitor.cli:main"
 codex-monitor = "codex_cli_monitor.cli:main"
 
 [tool.setuptools.packages.find]

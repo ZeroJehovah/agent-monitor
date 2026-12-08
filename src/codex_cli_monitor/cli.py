@@ -80,8 +80,8 @@ def main(argv: list[str] | None = None) -> int:
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="codex-monitor",
-        description="Observe local Codex CLI sessions without modifying Codex.",
+        prog="agent-monitor",
+        description="Observe Codex, OpenCode, Claude Code, Qoder, and Paseo sessions without modifying the agents.",
     )
     parser.add_argument(
         "--json",
@@ -355,7 +355,7 @@ def _start_daemon(args: argparse.Namespace) -> int:
     command = [
         sys.executable,
         "-m",
-        "codex_cli_monitor",
+        "agent_monitor",
         "--serve",
         "--host",
         args.host,
@@ -553,15 +553,18 @@ def _is_monitor_api_process(pid: int) -> bool | None:
     parts = [part.decode("utf-8", errors="replace") for part in raw_cmdline.split(b"\0") if part]
     if not parts:
         return None
-    joined = "\0".join(parts)
-    return "codex_cli_monitor" in joined and "--serve" in parts
+    modules = {"agent_monitor", "codex_cli_monitor"}
+    return any(
+        part == "-m" and parts[index + 1] in modules
+        for index, part in enumerate(parts[:-1])
+    ) and "--serve" in parts
 
 
 def _print_table(sessions: tuple, codex_state) -> None:
     _print_codex_state(codex_state)
     print(f"Open CLI sessions: {len(sessions)}")
     if not sessions:
-        print("No open Codex, OpenCode, or Claude Code CLI sessions found.")
+        print("No open agent sessions found.")
         return
 
     rows = []

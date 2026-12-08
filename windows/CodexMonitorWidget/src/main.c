@@ -78,7 +78,7 @@
 #define SETTINGS_VALUE_OFFSET_Y L"OffsetY"
 #define SETTINGS_VALUE_DISPLAY_SIZE L"DisplaySize"
 #define SETTINGS_VALUE_EDGE_TUCK_ENABLED L"EdgeTuckEnabled"
-#define PROJECT_GITHUB_URL L"https://github.com/ZeroJehovah/api-alive"
+#define PROJECT_GITHUB_URL L"https://github.com/ZeroJehovah/agent-monitor"
 
 typedef struct Session {
     int pid;
@@ -4637,7 +4637,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous_instance, PWSTR comma
     initial_width = panel_width();
     initial_height = panel_height();
     place_rect_from_current_placement(&work_area, &initial_width, &initial_height, &initial_rect);
-    hwnd = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, APP_CLASS_NAME, L"Codex Monitor",
+    hwnd = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, APP_CLASS_NAME, L"Agent Monitor",
         WS_POPUP, initial_rect.left, initial_rect.top,
         initial_width, initial_height, NULL, NULL, instance, NULL);
     if (hwnd == NULL) {

@@ -186,6 +186,32 @@ class InstallHooksTests(unittest.TestCase):
         self.assertFalse(second.changed)
         self.assertEqual(second_mtime, first_mtime)
 
+    def test_check_accepts_relocated_checkout_through_existing_symlink(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            old = root / "old repo"
+            current = root / "workspace" / "src"
+            module = old / "src" / "codex_cli_monitor"
+            module.mkdir(parents=True)
+            (module / "hooks.py").touch()
+            hooks = root / "hooks.json"
+            install_hooks(hooks, old)
+            original = hooks.read_bytes()
+            current.parent.mkdir()
+            old.rename(current)
+            old.symlink_to(current, target_is_directory=True)
+
+            self.assertTrue(check_hooks(hooks, current).current)
+            self.assertEqual(hooks.read_bytes(), original)
+
+            payload = json.loads(original)
+            payload["hooks"]["Stop"][0]["hooks"][0]["command"] += "; echo unexpected"
+            hooks.write_text(json.dumps(payload))
+            self.assertEqual(check_hooks(hooks, current).stale_events, ("Stop",))
+
+            old.unlink()
+            self.assertFalse(check_hooks(hooks, current).current)
+
     def test_failure_before_replace_keeps_original_parseable(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
