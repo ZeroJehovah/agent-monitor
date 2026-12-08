@@ -21,7 +21,7 @@ class WidgetConfigTests(unittest.TestCase):
 
         self.assertEqual(
             config["AgentMonitorWidget"]["ApiUrl"],
-            "https://codex-monitor.aiof.top/api/sessions",
+            "https://agent-monitor.aiof.top/api/sessions",
         )
         self.assertEqual(config["AgentMonitorWidget"]["ApiToken"], "")
 

@@ -36,7 +36,7 @@ The output directory contains exactly `AgentMonitorWidget.exe` and
 
 ```ini
 [AgentMonitorWidget]
-ApiUrl=https://codex-monitor.aiof.top/api/sessions
+ApiUrl=https://agent-monitor.aiof.top/api/sessions
 ApiToken=replace-with-the-read-token
 ```
 

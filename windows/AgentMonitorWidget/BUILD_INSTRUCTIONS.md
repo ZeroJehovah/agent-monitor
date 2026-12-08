@@ -54,7 +54,7 @@ make -C windows/AgentMonitorWidget \
 
 ```ini
 [AgentMonitorWidget]
-ApiUrl=https://codex-monitor.aiof.top/api/sessions
+ApiUrl=https://agent-monitor.aiof.top/api/sessions
 ApiToken=你的-API-令牌
 ```
 
@@ -74,10 +74,10 @@ API 地址和 Bearer Token 不需要改动。
 ## WebSocket 连接示例
 
 如果你的 API URL 是：
-- `https://codex-monitor.aiof.top/api/sessions`
+- `https://agent-monitor.aiof.top/api/sessions`
 
 那么 WebSocket 将连接到：
-- `wss://codex-monitor.aiof.top/ws`
+- `wss://agent-monitor.aiof.top/ws`
 
 程序会自动：
 1. 从 API URL 提取主机和端口

@@ -360,7 +360,7 @@ class AggregationTests(unittest.TestCase):
 
     def test_health_endpoint_includes_non_secret_collector_status(self) -> None:
         status = {
-            "url": "https://codex-monitor.aiof.top/api/collector/snapshot",
+            "url": "https://agent-monitor.aiof.top/api/collector/snapshot",
             "proxy_bypassed": True,
             "healthy": False,
             "attempt_count": 2,
@@ -461,7 +461,7 @@ class AggregationTests(unittest.TestCase):
         stop_event = threading.Event()
         opener = _FailThenSucceedOpener(stop_event)
         pusher = CollectorPusher(
-            "https://codex-monitor.aiof.top",
+            "https://agent-monitor.aiof.top",
             "write-secret",
             lambda: {"schema_version": 1},
             interval_seconds=0.001,
@@ -509,7 +509,7 @@ class AggregationTests(unittest.TestCase):
         collector_module._InotifyWatcher = _FakeWatcher  # type: ignore[assignment]
         try:
             pusher = CollectorPusher(
-                "https://codex-monitor.aiof.top",
+                "https://agent-monitor.aiof.top",
                 "write-secret",
                 lambda: {"schema_version": 1},
                 interval_seconds=0.04,

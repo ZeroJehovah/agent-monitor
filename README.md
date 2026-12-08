@@ -871,7 +871,7 @@ vim start-collector.sh
 | `SERVICE_USER` | 必须确认 | 必须是该服务器实际运行 Codex 的用户 |
 | `SERVER_ID` | 必须保证唯一 | 例如 `dev-01`、`gpu-server`，不能与 VPS 或其他采集器重复 |
 | `SERVER_NAME` | 建议修改 | Windows 前端显示名称 |
-| `AGGREGATOR_URL` | 通常不改 | 中央聚合服务默认使用 `https://codex-monitor.aiof.top`；自建部署可改为自己的地址 |
+| `AGGREGATOR_URL` | 通常不改 | 中央聚合服务默认使用 `https://agent-monitor.aiof.top`；自建部署可改为自己的地址 |
 | `COLLECTOR_WRITE_TOKEN` | 必须修改 | 必须与 VPS 的 `COLLECTOR_WRITE_TOKEN` 完全相同 |
 | `LISTEN_HOST` | 通常不改 | 本机诊断 API，建议保持 `127.0.0.1` |
 | `LISTEN_PORT` | 可选 | 本机诊断 API 端口，默认 `8765` |
@@ -889,7 +889,7 @@ AGGREGATOR_URL="http://100.64.0.10:8765"
 项目中央聚合器：
 
 ```bash
-AGGREGATOR_URL="https://codex-monitor.aiof.top"
+AGGREGATOR_URL="https://agent-monitor.aiof.top"
 ```
 
 程序在根地址后自动追加 `/api/collector/snapshot`，也可以直接填写完整上报端点。采集器
@@ -952,7 +952,7 @@ Bearer Token。采集日志使用 UTC 时间戳，在首次失败、持续失败
 ```bash
 AGENT_MONITOR_SERVER_ID=my-local-server
 AGENT_MONITOR_SERVER_NAME="My Local Server"
-AGENT_MONITOR_AGGREGATOR_URL=https://codex-monitor.aiof.top
+AGENT_MONITOR_AGGREGATOR_URL=https://agent-monitor.aiof.top
 AGENT_MONITOR_COLLECTOR_TOKEN=REPLACE_WITH_COLLECTOR_WRITE_TOKEN
 AGENT_MONITOR_COLLECTOR_ENABLED=1
 AGENT_MONITOR_LOCAL_HOST=127.0.0.1
@@ -1130,7 +1130,7 @@ notepad .\dist\AgentMonitorWidget-win-x64\AgentMonitorWidget.ini
 
 ```ini
 [AgentMonitorWidget]
-ApiUrl=https://codex-monitor.aiof.top/api/sessions
+ApiUrl=https://agent-monitor.aiof.top/api/sessions
 ApiToken=填写 VPS 的 API_READ_TOKEN
 ```
 
@@ -1280,7 +1280,7 @@ curl http://127.0.0.1:8765/healthz
 然后检查采集器是否能访问 VPS：
 
 ```bash
-curl --noproxy '*' https://codex-monitor.aiof.top/healthz
+curl --noproxy '*' https://agent-monitor.aiof.top/healthz
 ```
 
 `/healthz` 中 `collector.healthy=false` 或 `collector.consecutive_failures` 持续增长时，结合
@@ -1427,7 +1427,7 @@ sudo systemctl status agent-monitor-collector.service
 浏览器打开聚合服务地址，并在 URL 查询参数中提供 **读取 token**：
 
 ```text
-https://codex-monitor.aiof.top/?token=你的读取TOKEN
+https://agent-monitor.aiof.top/?token=你的读取TOKEN
 ```
 
 `/web/?token=你的读取TOKEN` 也是有效入口。token 使用聚合服务的 `API_READ_TOKEN`
@@ -1584,7 +1584,7 @@ AgentMonitorWidget.ini
 
 ```ini
 [AgentMonitorWidget]
-ApiUrl=https://codex-monitor.aiof.top/api/sessions
+ApiUrl=https://agent-monitor.aiof.top/api/sessions
 ApiToken=
 ```
 

@@ -22,7 +22,7 @@ SERVICE_USER="${SUDO_USER:-$(id -un)}"
 
 SERVER_ID="$(hostname -s)"
 SERVER_NAME="$SERVER_ID"
-AGGREGATOR_URL="https://codex-monitor.aiof.top"
+AGGREGATOR_URL="https://agent-monitor.aiof.top"
 COLLECTOR_WRITE_TOKEN="REPLACE_WITH_COLLECTOR_WRITE_TOKEN"
 
 # 本机诊断 API 仅监听回环地址。
