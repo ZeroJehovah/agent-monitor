@@ -267,6 +267,22 @@ def is_qoder_process(process: ProcessInfo) -> bool:
     return any(name.startswith("qoderclicn-") for name in names)
 
 
+def is_pi_process(process: ProcessInfo) -> bool:
+    """Recognize Pi's executable/title or Node entrypoint, never prompt arguments."""
+    if _process_names(process).intersection({"pi", "pi.exe"}):
+        return True
+    if process.command_name not in {"node", "nodejs", "bun"} or len(process.cmdline) < 2:
+        return False
+    entrypoint = process.cmdline[1]
+    if entrypoint.startswith("-"):
+        return False
+    return Path(entrypoint).name == "pi" or any(
+        entrypoint.endswith(f"/{package}/dist/{entry}")
+        for package in ("@earendil-works/pi-coding-agent", "@mariozechner/pi-coding-agent")
+        for entry in ("cli.js", "bundle/cli.js")
+    )
+
+
 def _process_names(process: ProcessInfo) -> set[str]:
     names = {
         _clean_process_name(Path(value).name)

@@ -1,6 +1,6 @@
 # Agent Monitor
 
-`agent-monitor`（原 `codex-cli-monitor`）是一个用于观察本机 Codex CLI、OpenCode CLI、Claude Code CLI、Qoder CLI 和 Paseo 任务运行状态的小工具。它的目标是低侵入地显示当前打开了多少个会话，并把每个会话归类为少量可直接使用的状态。
+`agent-monitor`（原 `codex-cli-monitor`）是一个用于观察本机 Codex CLI、OpenCode CLI、Claude Code CLI、Qoder CLI、Pi CLI 和 Paseo 任务运行状态的小工具。它的目标是低侵入地显示当前打开了多少个会话，并把每个会话归类为少量可直接使用的状态。
 
 ## 项目名称与工作区
 
@@ -43,7 +43,7 @@ agent-monitor/                 # 父目录，不是 Git 仓库
 
 ## 功能
 
-- 扫描当前系统里的 Codex CLI、OpenCode CLI、Claude Code CLI、Qoder CLI 和 Paseo 管理的任务，显示会话数量、PID、TTY、工作目录、运行时长等信息。
+- 扫描当前系统里的 Codex CLI、OpenCode CLI、Claude Code CLI、Qoder CLI、Pi CLI 和 Paseo 管理的任务，显示会话数量、PID、TTY、工作目录、运行时长等信息。
 - 使用 Codex 低频 hooks 驱动状态流转，并用最小化结构化终端事件补足失败结果。
 - 把「回合已停下、必须由人回答才能继续」（方案选择、权限授权、确认提示）单独显示为
   `待确认`，而不是继续显示 `运行中`，避免漏掉需要手动操作的会话。
@@ -52,20 +52,22 @@ agent-monitor/                 # 父目录，不是 Git 仓库
   transcript 推理状态（运行中/待确认/成功/失败），零配置、不安装任何 hook。
 - 对 Qoder CLI 会话通过只读读取由确切 PID 以写方式持有的 run segment JSONL，从结构化
   `turn`/`permission` 事件推理状态（运行中/待确认/成功/失败），零配置、不安装任何 hook。
+- 对 Pi CLI 会话通过可选的官方扩展写入仅含标识符、目录和结构化状态的本机快照；不读取
+  Pi transcript、提示词、回复、工具内容或错误正文。
 - 对 Paseo 任务，只读匹配确切 Codex app-server 进程环境中的 agent ID/工作目录与
   `~/.paseo/agents/<workspace>/<agent-id>.json` 的结构字段；只显示确认仍为 running 的任务，
   并单独标为 Paseo，避免显示成 `/home/ubuntu` 下的普通 Codex 会话。
 - 保留轻量进程存活检查，用于清理未触发 Hook 就意外退出的会话。
 - 支持 JSON 输出，方便接入脚本或面板。
 - 支持常驻后台 HTTP API，供桌面前端轮询当前会话状态。
-- 支持多服务器采集与聚合：每台服务器本地采集，VPS 聚合服务同时监控自身 Codex/OpenCode/Claude Code/Qoder/Paseo 并合并远端状态。
-- 提供轻量原生 Win32 小型悬浮窗前端，用状态圆点展示每个进程，可区分 Codex/OpenCode/Claude Code/Qoder/Paseo 并同时显示。
+- 支持多服务器采集与聚合：每台服务器本地采集，VPS 聚合服务同时监控自身 Codex/OpenCode/Claude Code/Qoder/Pi/Paseo 并合并远端状态。
+- 提供轻量原生 Win32 小型悬浮窗前端，用状态圆点展示每个进程，可区分 Codex/OpenCode/Claude Code/Qoder/Pi/Paseo 并同时显示。
 - 提供兼容电脑与手机的 Web 面板，沿用悬浮窗的深色目录分组与状态圆点，通过 URL 读取 token 访问，与 Windows 共用后端接口。
 - 提供可选的同名 `codex` shim，用来记录启动元数据后再透明执行真正的 Codex CLI。
 
 ## 大概原理
 
-默认方式是 Hook 状态机加轻量 sidecar：工具独立运行，不修改 Codex/OpenCode/Claude Code/Qoder/Paseo，也不要求改变正常使用习惯。它只读取这些必要信号：
+默认方式是 Hook 状态机加轻量 sidecar：工具独立运行，不修改 Codex/OpenCode/Claude Code/Qoder/Pi/Paseo，也不要求改变正常使用习惯。它只读取这些必要信号：
 
 - `/proc` 里的进程、父子关系、命令行、TTY、当前工作目录、进程启动时间，以及由准确
   Codex PID 持有的 session JSONL 文件描述符。
@@ -106,6 +108,10 @@ agent-monitor/                 # 父目录，不是 Git 仓库
   只接受由确切 Qoder PID 以写方式持有的 segment 文件，并只识别 `turn.started`、
   `turn.finished`、`permission.requested`/`permission.resolved`、`AskUserQuestion`/
   `ExitPlanMode` 工具请求等生命周期字段；Qoder 的 transcript 与消息正文完全不读取。
+
+- Pi 官方扩展写出的本机快照 `${XDG_STATE_HOME:-~/.local/state}/codex-cli-monitor/pi/<PID>.json`：
+  只含 PID、进程启动 ticks、boot ID、session/turn ID、目录、四种状态之一和等待类别。监控
+  同时核对 `/proc/<pid>/stat` 的启动 ticks 与 boot ID，PID 复用或过期快照不会显示。
 - Paseo 引擎 Codex app-server 的进程环境中的 `PASEO_AGENT_ID`/`PASEO_AGENT_CWD`，
   以及 Paseo 自己写出的 `~/.paseo/agents/<workspace>/<agent-id>.json`。监控只抽取
   顶层 `id`、`cwd`、`createdAt`、`lastStatus` 字段，跳过其他字段而不解码；
@@ -116,7 +122,7 @@ agent-monitor/                 # 父目录，不是 Git 仓库
 常驻扫描不做 CPU 差值采样，不读取进程网络连接，不扫描运行时诊断数据库，也不根据
 assistant 文本、工具输出或错误关键词推断状态。监控不会输出 session JSONL 的消息正文，
 不会输出 OpenCode 的对话/工具内容，也不会读取或输出 Claude Code transcript、Qoder
-segment 或 Paseo 记录里的提示词、回复、工具输入输出和错误正文。
+segment、Pi 快照或 Paseo 记录里的提示词、回复、工具输入输出和错误正文。
 
 监控还会读取 Linux 进程的会话 ID、进程组和终端前台进程组。若 Codex 仍残留在
 `/proc` 中，但其 TTY 已删除、终端前台进程组已失效，或者原终端会话 leader 已经不存
@@ -277,7 +283,7 @@ Claude Code 与 Codex/OpenCode 共存显示，使用相同的四种主状态。�
 
 ### Qoder CLI 状态判定
 
-Qoder CLI 与 Codex/OpenCode/Claude Code 共存显示，使用相同的四种主状态。这条路径同样
+Qoder CLI 与 Codex/OpenCode/Claude Code/Pi 共存显示，使用相同的四种主状态。这条路径同样
 零配置：不安装 hook、不修改 Qoder 本体或它的配置目录，也不读取 `projects/` 下的
 transcript。
 
@@ -306,6 +312,20 @@ transcript。
   `--config-dir <dir>` 启动的，监控也会从命令行识别该目录。未设置时依次尝试
   `~/.qoder-cn` 和 `~/.qoder`。
 - 所有 Qoder 会话在聚合层、采集快照和 Windows 前端中带 `cli_type=qoder` 标识。
+
+### Pi CLI 状态判定
+
+Pi 1.8+ 提供官方扩展 API。可移除的扩展只订阅生命周期通知，不返回决策，不读取 Pi
+内部状态、transcript 或消息正文。启动记录在 `before_agent_start`/`agent_start`，仅在
+`agent_settled` 且收到明确的 `completed`/`aborted`/`error` 结果时结束回合；`agent_end`
+单独出现不表示完成，因此重试、压缩和排队续跑仍保持 `运行中`。`ui_prompt_start`/
+`ui_prompt_end` 是唯一的 `待确认` 来源，reason 只取 `select`、`confirm`、`input`、
+`editor`、`custom` 这几种类别，不携带提示标题或正文。
+
+快照由扩展原子替换、模式 0600，大小上限 8 KiB；监控以 `O_NOFOLLOW` 只读打开，拒绝
+符号链接、超大文件、未知 schema、未知字段、错误 PID/启动 ticks/boot ID 与过期时间戳。
+Pi 可能切换会话目录，显示目录以扩展写出的精确会话注册为准。缺少扩展或扩展出错时 Pi
+会话按设计保持隐藏，不会影响 Pi 本身。所有 Pi 会话带 `cli_type=pi` 标识。
 
 ## 使用方法
 
@@ -445,7 +465,7 @@ PYTHONPATH=src python3 -m agent_monitor --codex-home ~/.codex
 PYTHONPATH=src python3 -m agent_monitor
 ```
 
-表格会多出一列 `CLI`（`codex`、`opencode`、`claude` 或 `qoder`）和一列 `WAITING FOR`：只有
+表格会多出一列 `CLI`（`codex`、`opencode`、`claude`、`qoder`、`pi` 或 `paseo`）和一列 `WAITING FOR`：只有
 `待确认` 的行会在这里显示它在等什么，其余行显示 `-`。
 
 会话优先由当前进程的 Hook 或 `-s <session-id>` 绑定。按工作目录推断时，候选会话必须
@@ -556,7 +576,7 @@ curl -s http://127.0.0.1:8765/healthz | python3 -m json.tool | grep -A 6 claude_
 
 同一个二进制也会自动监测 Qoder CLI，**无需任何安装或配置步骤**。只要交互式 `qoder`
 进程在运行、持有自己的 run segment，并且已经提交过至少一轮提示词，`codex-monitor
---json` 和 HTTP API 就会把 Qoder 会话与 Codex/OpenCode/Claude Code 会话一同返回
+--json` 和 HTTP API 就会把 Qoder 会话与 Codex/OpenCode/Claude Code/Pi 会话一同返回
 （带 `cli_type: "qoder"`）：
 
 ```json
@@ -598,6 +618,28 @@ curl -s http://127.0.0.1:8765/healthz | python3 -m json.tool | grep -A 7 qoder_s
 > Qoder 自己写出的 segment 生命周期事件；`qoder -p` 一次性调用和无 TTY 的后台 worker
 > 按设计排除。进程退出后 segment 不再被持有，对应状态行随之消失。
 
+### 监测 Pi CLI
+
+Pi 默认不会显示，因为它没有可被零配置读取的精确生命周期文件。先安装可选扩展：
+
+```bash
+./bin/pi-monitor-install-extension
+./bin/pi-monitor-install-extension --check
+./bin/pi-monitor-install-extension --uninstall
+```
+
+安装器只向 `${PI_CODING_AGENT_DIR:-~/.pi/agent}/extensions/agent-monitor.js` 写入一个
+带标记的文件，通过临时文件加原子替换更新；拒绝修改不属于监控的扩展、符号链接或超大
+文件。卸载时只删除该文件。安装后在 Pi 里执行 `/reload` 或重启 Pi；`pi -p` 等一次性
+调用和无 TTY 的 worker 不显示。若自定义了 `XDG_STATE_HOME`，Pi 和采集器必须使用相同
+的绝对路径。
+
+本机 `/healthz` 的 `pi_state` 给出状态目录、是否存在以及文件数量，不含会话内容：
+
+```bash
+curl -s http://127.0.0.1:8765/healthz | python3 -m json.tool | grep -A 4 pi_state
+```
+
 ### 监测 Paseo 任务
 
 Paseo 任务由正在运行的 Codex app-server 提供准确的 `PASEO_AGENT_ID` 和
@@ -637,8 +679,8 @@ Linux 采集服务器 ─┼─ HTTP(S)/Tailscale ─ VPS 聚合服务 ─ Windo
 VPS 本机 Codex  ──┘                     （同时采集 VPS 本机）
 ```
 
-- VPS 聚合服务接收远端快照，并使用相同的本地采集逻辑显示 VPS 自己的 Codex/OpenCode/Claude Code/Qoder/Paseo。
-- 每台 Linux 采集服务器只读取本机 `/proc`、Hook 日志、Hook 精确绑定的 Codex session 文件尾、OpenCode 只读 SQLite、Claude Code 的 PID 注册文件与 transcript 尾部、Qoder PID 写持有的 segment 事件流，以及精确匹配的 Paseo 记录字段，然后异步推送最小状态快照。
+- VPS 聚合服务接收远端快照，并使用相同的本地采集逻辑显示 VPS 自己的 Codex/OpenCode/Claude Code/Qoder/Pi/Paseo。
+- 每台 Linux 采集服务器只读取本机 `/proc`、Hook 日志、Hook 精确绑定的 Codex session 文件尾、OpenCode 只读 SQLite、Claude Code 的 PID 注册文件与 transcript 尾部、Qoder PID 写持有的 segment 事件流、Pi 扩展的本机状态快照，以及精确匹配的 Paseo 记录字段，然后异步推送最小状态快照。
 - Hook 始终只写本地文件，不直接访问 VPS；VPS 离线不会阻塞 Codex。
 - Windows 悬浮窗只访问聚合服务，不直接连接每台采集服务器。
 
@@ -1316,6 +1358,9 @@ Qoder 这条路径同样不涉及 hook，排查顺序如下：
   `/healthz` 的 `qoder_state.segments` 大于 0，并确认监控读到的是 Qoder 进程实际使用的
   home 目录。
 
+- Pi：执行 `./bin/pi-monitor-install-extension --check`，并在 Pi 中 `/reload` 或重启；
+  `/healthz` 的 `pi_state.record_count` 为 0 时说明扩展未加载或没有提交过工作。
+
 反过来，某一行长时间停在 `待确认`：Codex 侧最可能是被批准的命令跑得很久且期间不写
 rollout 记录（见「Codex 待确认判定」的已知取舍）；OpenCode 侧的遗留标记会在 6 小时后
 自动过期。
@@ -1418,9 +1463,9 @@ exe 会直接退出，不会打开第二个悬浮窗。它通过 WebSocket 接�
 后端实例的消息会被丢弃。它按目录分组显示
 无表头表格：每行第一列是
 目录名，第二列是该目录下一个或多个带柔化边缘的进程状态圆点。Codex、OpenCode、
-Claude Code、Qoder 与 Paseo 任务会并列显示在同一张表里，圆点颜色语义相同（蓝色运行中 /
+Claude Code、Qoder、Pi 与 Paseo 任务会并列显示在同一张表里，圆点颜色语义相同（蓝色运行中 /
 琥珀色待确认 / 绿色成功 / 红色失败），悬停详情的 `CLI` 行（`codex`、`opencode`、
-`claude`、`qoder` 或 `paseo`）用于区分。前端按
+`claude`、`qoder`、`pi` 或 `paseo`）用于区分。前端按
 `cli_type` 字段透传显示，新增 CLI 类型无需重新编译 exe。它不依赖
 .NET Runtime 或 Electron。
 
@@ -1559,7 +1604,8 @@ ${XDG_STATE_HOME:-~/.local/state}/codex-cli-monitor/launches.jsonl
 
 运行后端单元测试（包含 OpenCode SQLite 解析、OpenCode hook 日志与安装器测试、OpenCode
 决策日志与插件安装器测试、Codex `PermissionRequest` 待确认判定、Claude Code 注册绑定
-与 transcript 结局判定测试、Qoder segment 增量解析与同目录进程独立绑定，以及 Paseo
+与 transcript 结局判定测试、Qoder segment 增量解析与同目录进程独立绑定、Pi 精确注册
+绑定与可选安装器，以及 Paseo
 精确 agent ID/工作目录绑定和 app-server 去重
 测试）：
 
@@ -1573,14 +1619,15 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src pytest tests/ -q
 ```
 
-Web 传输逻辑测试（需要 Node.js 18+；生产服务不需要 Node.js）：
+Web 传输与 Pi 扩展逻辑测试（需要 Node.js 18+；生产服务不需要 Node.js）：
 
 ```bash
-node --test tests/web_client.test.mjs
+node --test tests/web_client.test.mjs tests/pi_extension.test.mjs
 ```
 
 Python 全套测试包含网页 URL token 鉴权、资源边界与原有 API 兼容性；JavaScript 测试
-覆盖断线恢复、过期数据清理、后端实例切换、旧消息拒收、鉴权失效和轮询回退。
+覆盖断线恢复、过期数据清理、后端实例切换、旧消息拒收、鉴权失效、轮询回退，以及 Pi
+事件到四种状态、等待提示、非 TUI 排除和正文不落盘。
 
 Windows 前端的环境无关逻辑测试（C 语言）：
 

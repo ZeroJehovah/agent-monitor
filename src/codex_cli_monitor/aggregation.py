@@ -329,7 +329,7 @@ def _remote_session_payload(
     )
     started_at = _optional_float(item.get("started_at"))
     cli_type = _optional_limited_str(item.get("cli_type"), "session cli_type", 32)
-    if cli_type not in {"codex", "opencode", "claude", "qoder", "paseo"}:
+    if cli_type not in {"codex", "opencode", "claude", "qoder", "pi", "paseo"}:
         cli_type = "codex"
     instance_id = _optional_limited_str(
         item.get("instance_id"),

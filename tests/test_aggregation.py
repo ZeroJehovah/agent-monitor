@@ -80,7 +80,7 @@ class AggregationTests(unittest.TestCase):
 
     def test_remote_snapshot_preserves_known_cli_types(self) -> None:
         identity = ServerIdentity("server-a", "Server A", "boot-a")
-        for cli_type in ("codex", "opencode", "claude", "qoder", "paseo"):
+        for cli_type in ("codex", "opencode", "claude", "qoder", "pi", "paseo"):
             with self.subTest(cli_type=cli_type):
                 session = _session(100, cli_type=cli_type)
                 if cli_type == "paseo":

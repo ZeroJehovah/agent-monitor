@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import AbstractSet, Callable, Mapping
 
@@ -11,6 +11,7 @@ from .classify import (
     is_native_codex_process,
     is_opencode_process,
     is_qoder_process,
+    is_pi_process,
 )
 from .claude_state import ClaudeSessionState, claude_session_state
 from .qoder_state import QoderSessionState, qoder_session_state
@@ -42,6 +43,7 @@ from .opencode_state import (
     scan_opencode_state,
 )
 from .paseo_state import clear_paseo_cache, has_paseo_daemon, paseo_sessions
+from .pi_state import pi_session_state
 from .procfs import read_processes
 from .shim import default_log_path, load_launch_records
 from .terminal_state import (
@@ -150,6 +152,13 @@ def discover_sessions(
     opencode_roots = _find_opencode_roots(processes)
     claude_roots = _find_claude_roots(processes)
     qoder_roots = _find_qoder_roots(processes)
+    pi_roots = tuple(
+        process for process in processes.values()
+        if is_pi_process(process)
+        and process.state not in INACTIVE_ROOT_STATES
+        and not _is_confirmed_detached_terminal_root(process, processes)
+        and process.tty is not None
+    )
     paseo_running = has_paseo_daemon(processes)
     if not paseo_running:
         clear_paseo_cache()
@@ -158,6 +167,7 @@ def discover_sessions(
         and not opencode_roots
         and not claude_roots
         and not qoder_roots
+        and not pi_roots
         and not paseo_running
     ):
         return ()
@@ -263,6 +273,26 @@ def discover_sessions(
         sessions.extend(
             _discover_qoder_sessions(qoder_roots, processes, proc_root=proc_root)
         )
+    for root in pi_roots:
+        state = pi_session_state(root, proc_root=proc_root)
+        if state is None:
+            continue
+        label = {
+            STATUS_RUNNING: "running_hook", STATUS_WAITING: "waiting_decision_hook",
+            STATUS_SUCCESS: "success_hook", STATUS_FAILURE: "failure_terminal",
+        }[state.status]
+        sessions.append(CodexSession(
+            root=replace(root, cwd=state.directory, cmdline=(root.command_name,)),
+            descendants=(), connections=(),
+            inference=Inference(label, 1.0, (Evidence(
+                "pi_extension", "Exact process/session registration from Pi lifecycle events.",
+            ),)),
+            display_status=state.status, binding_method="pi_extension_registration",
+            binding_confidence=1.0, binding_candidate_count=1,
+            binding_evidence=("Pi PID, process start ticks and boot ID match the registration.",),
+            cli_type="pi", waiting_reason=state.waiting_reason,
+            session_id=state.session_id, turn_id=state.turn_id,
+        ))
     return tuple(
         sorted(
             sessions,

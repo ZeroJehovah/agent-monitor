@@ -31,6 +31,7 @@ from .models import CodexSession
 from .monitor import discover_sessions
 from .claude_state import claude_state_health
 from .qoder_state import qoder_state_health
+from .pi_state import pi_state_health
 from .opencode_decisions import opencode_decision_log_health
 from .opencode_hook_state import opencode_hook_log_health
 from .opencode_state import opencode_db_path
@@ -277,6 +278,7 @@ def make_api_handler(
                     "opencode_hooks": _opencode_hook_health(config),
                     "claude_state": claude_state_health(),
                     "qoder_state": qoder_state_health(),
+                    "pi_state": pi_state_health(),
                     "agent_history": (
                         agent_history.health()
                         if agent_history is not None

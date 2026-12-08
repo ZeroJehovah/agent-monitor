@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "agent-monitor"
 version = "0.2.0"
-description = "Low-intrusion session monitoring for Codex, OpenCode, Claude Code, Qoder, and Paseo."
+description = "Low-intrusion session monitoring for Codex, OpenCode, Claude Code, Qoder, Pi, and Paseo."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -15,9 +15,10 @@ dependencies = []
 [project.scripts]
 agent-monitor = "agent_monitor.cli:main"
 codex-monitor = "codex_cli_monitor.cli:main"
+pi-monitor-install-extension = "codex_cli_monitor.install_pi_extension:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-codex_cli_monitor = ["web_assets/*.html", "web_assets/*.css", "web_assets/*.js", "web_assets/*.mjs", "web_assets/*.svg"]
+codex_cli_monitor = ["web_assets/*.html", "web_assets/*.css", "web_assets/*.js", "web_assets/*.mjs", "web_assets/*.svg", "pi_assets/*.mjs"]

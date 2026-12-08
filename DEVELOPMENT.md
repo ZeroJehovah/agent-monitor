@@ -1,6 +1,6 @@
 # Agent Monitor development
 
-Agent Monitor observes Codex, OpenCode, Claude Code, Qoder, and Paseo using
+Agent Monitor observes Codex, OpenCode, Claude Code, Qoder, Pi, and Paseo using
 bounded structured signals. Keep process, session, and turn identities exact.
 Do not patch monitored agents or collect prompts, responses, tool bodies,
 permission text, credentials, or free-form error messages. Statuses remain
@@ -31,15 +31,16 @@ Python 3.10+ is required. There are no runtime Python dependencies.
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
-node --test tests/web_client.test.mjs
+node --test tests/web_client.test.mjs tests/pi_extension.test.mjs
 python3 -m pip wheel --no-deps . -w dist/wheels
 windows/CodexMonitorWidget/build-widget.sh
 git diff --check
 ```
 
-The Node command validates browser transport behavior; Node is not a runtime
-dependency. Win32 changes require the documented build script, which reuses a
-private MinGW toolchain without system-wide installation. Preserve the existing
+The Node commands validate browser transport and the optional Pi extension
+event-to-state transitions; Node is not a runtime dependency. Win32 changes
+require the documented build script, which reuses a private MinGW toolchain
+without system-wide installation. Preserve the existing
 INI when deploying and verify the executable hash. Keep live configuration,
 logs, build artifacts, and plaintext agent instructions out of this repository.
 
