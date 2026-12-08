@@ -8,7 +8,7 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
-from codex_cli_monitor.install_pi_extension import (
+from agent_monitor.install_pi_extension import (
     MARKER,
     default_pi_agent_dir,
     extension_path,

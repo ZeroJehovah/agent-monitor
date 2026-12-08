@@ -14,8 +14,8 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import ProxyHandler
 
-import codex_cli_monitor.collector as collector_module
-from codex_cli_monitor.aggregation import (
+import agent_monitor.collector as collector_module
+from agent_monitor.aggregation import (
     RemoteSnapshotStore,
     ServerIdentity,
     SnapshotValidationError,
@@ -23,10 +23,10 @@ from codex_cli_monitor.aggregation import (
     build_sessions_payload,
     resolve_server_identity,
 )
-from codex_cli_monitor.agent_history import AgentHistoryRecorder
-from codex_cli_monitor.api import ApiConfig, LocalSessionProvider, make_api_handler
-from codex_cli_monitor.collector import CollectorPusher, normalize_aggregator_url
-from codex_cli_monitor.models import CodexSession, Inference, ProcessInfo
+from agent_monitor.agent_history import AgentHistoryRecorder
+from agent_monitor.api import ApiConfig, LocalSessionProvider, make_api_handler
+from agent_monitor.collector import CollectorPusher, normalize_aggregator_url
+from agent_monitor.models import CodexSession, Inference, ProcessInfo
 
 
 class AggregationTests(unittest.TestCase):
@@ -372,7 +372,7 @@ class AggregationTests(unittest.TestCase):
         config = ApiConfig(
             server_id="server-a",
             server_name="Server A",
-            hook_log=Path("/definitely-missing/codex-monitor-hooks.jsonl"),
+            hook_log=Path("/definitely-missing/agent-monitor-hooks.jsonl"),
         )
         handler = make_api_handler(
             config,
@@ -419,7 +419,7 @@ class AggregationTests(unittest.TestCase):
             config = ApiConfig(
                 server_id="server-a",
                 server_name="Server A",
-                hook_log=Path("/definitely-missing/codex-monitor-hooks.jsonl"),
+                hook_log=Path("/definitely-missing/agent-monitor-hooks.jsonl"),
             )
             handler = make_api_handler(
                 config,
@@ -514,7 +514,7 @@ class AggregationTests(unittest.TestCase):
                 lambda: {"schema_version": 1},
                 interval_seconds=0.04,
                 opener=_AlwaysFailOpener(),
-                hook_log_path=Path(tempfile.gettempdir()) / "codex-monitor-hooks.jsonl",
+                hook_log_path=Path(tempfile.gettempdir()) / "agent-monitor-hooks.jsonl",
                 event_driven=True,
             )
             with redirect_stderr(io.StringIO()):

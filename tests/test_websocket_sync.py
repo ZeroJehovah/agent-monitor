@@ -9,13 +9,13 @@ import threading
 import time
 import unittest
 
-from codex_cli_monitor.aggregation import (
+from agent_monitor.aggregation import (
     PROCESS_INSTANCE_ID,
     RemoteSnapshot,
     ServerIdentity,
 )
-from codex_cli_monitor.api import ApiConfig, ReusableThreadingHTTPServer, make_api_handler
-from codex_cli_monitor.websocket_sync import SyncWebSocketClient, WebSocketBroadcaster
+from agent_monitor.api import ApiConfig, ReusableThreadingHTTPServer, make_api_handler
+from agent_monitor.websocket_sync import SyncWebSocketClient, WebSocketBroadcaster
 
 
 def _masked_frame(payload: bytes, opcode: int = 0x1) -> bytes:

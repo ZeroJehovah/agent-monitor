@@ -11,7 +11,7 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
-from codex_cli_monitor.install_hooks import (
+from agent_monitor.install_hooks import (
     DEFAULT_HOOK_EVENTS,
     HooksConfigError,
     _hook_command,
@@ -41,7 +41,7 @@ class InstallHooksTests(unittest.TestCase):
                                         {"type": "command", "command": "echo keep"},
                                         {
                                             "type": "command",
-                                            "command": "python -m codex_cli_monitor.hooks stop",
+                                            "command": "python -m agent_monitor.hooks stop",
                                         },
                                     ]
                                 }
@@ -51,7 +51,7 @@ class InstallHooksTests(unittest.TestCase):
                                     "hooks": [
                                         {
                                             "type": "command",
-                                            "command": "codex-monitor-hook pre_tool_use",
+                                            "command": "agent-monitor-hook pre_tool_use",
                                         }
                                     ]
                                 }
@@ -74,8 +74,8 @@ class InstallHooksTests(unittest.TestCase):
             for handler in group["hooks"]
         ]
         self.assertIn("echo keep", stop_commands)
-        self.assertEqual(sum("CODEX_CLI_MONITOR_HOOK=1" in item for item in stop_commands), 1)
-        monitor_command = next(item for item in stop_commands if "CODEX_CLI_MONITOR_HOOK=1" in item)
+        self.assertEqual(sum("AGENT_MONITOR_HOOK=1" in item for item in stop_commands), 1)
+        monitor_command = next(item for item in stop_commands if "AGENT_MONITOR_HOOK=1" in item)
         self.assertIn('--ppid "$PPID"', monitor_command)
         self.assertTrue(monitor_command.endswith(" || true"))
 
@@ -92,7 +92,7 @@ class InstallHooksTests(unittest.TestCase):
             )
 
         self.assertEqual(completed.returncode, 0)
-        self.assertIn(b"codex_cli_monitor", completed.stderr)
+        self.assertIn(b"agent_monitor", completed.stderr)
 
     def test_default_install_includes_the_permission_request_hook(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -109,7 +109,7 @@ class InstallHooksTests(unittest.TestCase):
         )
         command = payload["hooks"]["PermissionRequest"][0]["hooks"][0]["command"]
         self.assertIn("permission_request", command)
-        self.assertIn("CODEX_CLI_MONITOR_HOOK=1", command)
+        self.assertIn("AGENT_MONITOR_HOOK=1", command)
         # No matcher: approval prompts are not tool-scoped the way PreToolUse is.
         self.assertNotIn("matcher", payload["hooks"]["PermissionRequest"][0])
 
@@ -118,8 +118,8 @@ class InstallHooksTests(unittest.TestCase):
             root = Path(tmp)
             hooks_path = root / "hooks.json"
             repo_root = root / "repo"
-            (repo_root / "src" / "codex_cli_monitor").mkdir(parents=True)
-            (repo_root / "src" / "codex_cli_monitor" / "hooks.py").write_text(
+            (repo_root / "src" / "agent_monitor").mkdir(parents=True)
+            (repo_root / "src" / "agent_monitor" / "hooks.py").write_text(
                 "", encoding="utf-8"
             )
             install_hooks(hooks_path, repo_root)
@@ -191,7 +191,7 @@ class InstallHooksTests(unittest.TestCase):
             root = Path(tmp)
             old = root / "old repo"
             current = root / "workspace" / "src"
-            module = old / "src" / "codex_cli_monitor"
+            module = old / "src" / "agent_monitor"
             module.mkdir(parents=True)
             (module / "hooks.py").touch()
             hooks = root / "hooks.json"
@@ -226,7 +226,7 @@ class InstallHooksTests(unittest.TestCase):
                 os.close(fd)
                 raise OSError("simulated write failure")
 
-            with patch("codex_cli_monitor.install_hooks.os.fdopen", side_effect=failing_fdopen):
+            with patch("agent_monitor.install_hooks.os.fdopen", side_effect=failing_fdopen):
                 with self.assertRaises(OSError):
                     install_hooks(hooks_path, repo_root)
             after = hooks_path.read_bytes()
@@ -244,7 +244,7 @@ class InstallHooksTests(unittest.TestCase):
             hooks_path.write_text('{"hooks":{},"keep":true}\n', encoding="utf-8")
             original = hooks_path.read_bytes()
             with patch(
-                "codex_cli_monitor.install_hooks._backup_file",
+                "agent_monitor.install_hooks._backup_file",
                 side_effect=OSError("backup unavailable"),
             ):
                 with self.assertRaises(OSError):
@@ -327,10 +327,10 @@ class InstallHooksTests(unittest.TestCase):
             root = Path(tmp)
             hooks_path = root / "hooks.json"
             repo_root = root / "repo"
-            (repo_root / "src" / "codex_cli_monitor").mkdir(parents=True)
-            (repo_root / "src" / "codex_cli_monitor" / "hooks.py").touch()
+            (repo_root / "src" / "agent_monitor").mkdir(parents=True)
+            (repo_root / "src" / "agent_monitor" / "hooks.py").touch()
             install_hooks(hooks_path, repo_root)
-            (repo_root / "src" / "codex_cli_monitor" / "hooks.py").unlink()
+            (repo_root / "src" / "agent_monitor" / "hooks.py").unlink()
             result = check_hooks(hooks_path, repo_root)
 
         self.assertFalse(result.current)
@@ -339,8 +339,8 @@ class InstallHooksTests(unittest.TestCase):
 
     def test_windows_command_generation_uses_supported_override_shape(self) -> None:
         command = _hook_command_windows(Path(r"C:\monitor"), "stop")
-        self.assertIn("set \"CODEX_CLI_MONITOR_HOOK=1\"", command)
-        self.assertIn("py -3 -S -m codex_cli_monitor.hooks", command)
+        self.assertIn("set \"AGENT_MONITOR_HOOK=1\"", command)
+        self.assertIn("py -3 -S -m agent_monitor.hooks", command)
 
 
 if __name__ == "__main__":

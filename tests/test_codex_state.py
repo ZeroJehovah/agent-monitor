@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from codex_cli_monitor.codex_state import scan_codex_state, scan_session_activities
+from agent_monitor.codex_state import scan_codex_state, scan_session_activities
 
 
 class CodexStateTests(unittest.TestCase):
@@ -76,7 +76,7 @@ class CodexStateTests(unittest.TestCase):
 
             first = scan_session_activities(home)
             with patch(
-                "codex_cli_monitor.codex_state._scan_session_records",
+                "agent_monitor.codex_state._scan_session_records",
                 side_effect=AssertionError("unchanged file should use cache"),
             ):
                 second = scan_session_activities(home)
@@ -98,7 +98,7 @@ class CodexStateTests(unittest.TestCase):
 
             first = scan_session_activities(home, metadata_only=True)
             with patch(
-                "codex_cli_monitor.codex_state._scan_first_session_record",
+                "agent_monitor.codex_state._scan_first_session_record",
                 side_effect=AssertionError("unchanged metadata should use cache"),
             ):
                 second = scan_session_activities(home, metadata_only=True)

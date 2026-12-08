@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MonitorClient, STALE_MS } from "../src/codex_cli_monitor/web_assets/client.mjs";
+import { MonitorClient, STALE_MS } from "../src/agent_monitor/web_assets/client.mjs";
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const session = { session_key: "one:1", server_id: "one", pid: 1, status: "运行中" };

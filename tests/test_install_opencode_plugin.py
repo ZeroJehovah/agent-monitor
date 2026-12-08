@@ -9,7 +9,7 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
-from codex_cli_monitor.install_opencode_plugin import (
+from agent_monitor.install_opencode_plugin import (
     PLUGIN_MARKER,
     OpenCodePluginError,
     check_plugin,
@@ -40,7 +40,7 @@ class PluginAssetTests(unittest.TestCase):
         payload = plugin_source(REPO_ROOT).read_text(encoding="utf-8")
         self.assertIn('from "@opencode/plugin"', payload)
         self.assertIn("Plugin.define({", payload)
-        self.assertIn('id: "codex-cli-monitor.decisions"', payload)
+        self.assertIn('id: "agent-monitor.decisions"', payload)
         self.assertIn("ctx.event.subscribe({", payload)
         self.assertIn("export default { ...v2Definition, server }", payload)
 
@@ -107,7 +107,7 @@ class InstallPluginTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "repo"
             (root / "assets" / "opencode").mkdir(parents=True)
-            (root / "assets" / "opencode" / "codex-monitor-decisions.js").write_text(
+            (root / "assets" / "opencode" / "agent-monitor-decisions.js").write_text(
                 "export const Other = 1\n", encoding="utf-8"
             )
             with self.assertRaises(OpenCodePluginError):
@@ -128,7 +128,7 @@ class InstallPluginTests(unittest.TestCase):
                 raise OSError("simulated write failure")
 
             with patch(
-                "codex_cli_monitor.install_opencode_plugin.os.fdopen",
+                "agent_monitor.install_opencode_plugin.os.fdopen",
                 side_effect=failing_fdopen,
             ):
                 with self.assertRaises(OSError):

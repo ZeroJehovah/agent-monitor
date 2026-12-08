@@ -7,8 +7,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from codex_cli_monitor.models import ProcessInfo
-from codex_cli_monitor.qoder_state import (
+from agent_monitor.models import ProcessInfo
+from agent_monitor.qoder_state import (
     STATUS_FAILURE,
     STATUS_RUNNING,
     STATUS_SUCCESS,

@@ -1,0 +1,3 @@
+[AgentMonitorWidget]
+ApiUrl=https://codex-monitor.aiof.top/api/sessions
+ApiToken=

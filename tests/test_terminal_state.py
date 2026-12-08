@@ -7,8 +7,8 @@ import time
 import unittest
 from pathlib import Path
 
-from codex_cli_monitor.hook_state import HookSessionState
-from codex_cli_monitor.terminal_state import (
+from agent_monitor.hook_state import HookSessionState
+from agent_monitor.terminal_state import (
     MAX_INITIAL_TAIL_BYTES,
     MAX_INCREMENTAL_READ_BYTES,
     _TerminalEvent,

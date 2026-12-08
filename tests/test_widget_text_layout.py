@@ -11,7 +11,7 @@ class WidgetTextLayoutTests(unittest.TestCase):
         cls.source = (
             Path(__file__).parents[1]
             / "windows"
-            / "CodexMonitorWidget"
+            / "AgentMonitorWidget"
             / "src"
             / "main.c"
         ).read_text(encoding="utf-8")

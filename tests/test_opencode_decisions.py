@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from codex_cli_monitor.opencode_decisions import (
+from agent_monitor.opencode_decisions import (
     DECISION_LOG_ENV,
     default_opencode_decision_log_path,
     find_pending_decision,
@@ -65,7 +65,7 @@ class DecisionLogPathTests(unittest.TestCase):
 
     def test_state_home_default_matches_the_plugin(self) -> None:
         path = default_opencode_decision_log_path({"XDG_STATE_HOME": "/state"})
-        self.assertEqual(path, Path("/state/opencode-cli-monitor/decisions.jsonl"))
+        self.assertEqual(path, Path("/state/agent-monitor/opencode/decisions.jsonl"))
 
     def test_plugin_and_reader_agree_on_the_default_path(self) -> None:
         # The plugin computes this path in JavaScript, so the two literals must
@@ -74,10 +74,10 @@ class DecisionLogPathTests(unittest.TestCase):
             Path(__file__).resolve().parents[1]
             / "assets"
             / "opencode"
-            / "codex-monitor-decisions.js"
+            / "agent-monitor-decisions.js"
         ).read_text(encoding="utf-8")
-        self.assertIn('"opencode-cli-monitor", "decisions.jsonl"', source)
-        self.assertIn("OPENCODE_MONITOR_DECISION_LOG", source)
+        self.assertIn('"agent-monitor", "opencode", "decisions.jsonl"', source)
+        self.assertIn("AGENT_MONITOR_OPENCODE_DECISION_LOG", source)
 
 
 class PendingDecisionTests(unittest.TestCase):

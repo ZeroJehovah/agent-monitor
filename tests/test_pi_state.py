@@ -8,16 +8,16 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from codex_cli_monitor.classify import is_pi_process
-from codex_cli_monitor.monitor import discover_sessions
-from codex_cli_monitor.pi_state import (
+from agent_monitor.classify import is_pi_process
+from agent_monitor.monitor import discover_sessions
+from agent_monitor.pi_state import (
     STATUSES,
     default_pi_state_dir,
     pi_session_state,
     pi_state_dir,
     pi_state_health,
 )
-from codex_cli_monitor.procfs import read_processes
+from agent_monitor.procfs import read_processes
 from tests.test_monitor import _write_common_proc, _write_process
 
 BOOT_ID = "0199f6c2-ee9a-7b66-b1f7-ff0db8b0f581"
@@ -34,7 +34,7 @@ class PiStateTests(unittest.TestCase):
         (self.proc / "sys" / "kernel" / "random" / "boot_id").write_text(BOOT_ID, encoding="utf-8")
         _write_common_proc(self.proc)
         self.state_dir = root / "state"
-        (self.state_dir / "codex-cli-monitor" / "pi").mkdir(parents=True)
+        (self.state_dir / "agent-monitor" / "pi").mkdir(parents=True)
         self.pid = 400
         _write_process(
             self.proc, self.pid, "pi", "S", 1,
@@ -57,7 +57,7 @@ class PiStateTests(unittest.TestCase):
             "updated_at": self.process.started_at + 1,
         }
         record.update(changes)
-        (self.state_dir / "codex-cli-monitor" / "pi" / f"{self.pid}.json").write_text(
+        (self.state_dir / "agent-monitor" / "pi" / f"{self.pid}.json").write_text(
             json.dumps(record), encoding="utf-8"
         )
 
@@ -85,7 +85,7 @@ class PiStateTests(unittest.TestCase):
                 state = pi_session_state(
                     self.process,
                     proc_root=self.proc,
-                    state_dir=self.state_dir / "codex-cli-monitor" / "pi",
+                    state_dir=self.state_dir / "agent-monitor" / "pi",
                 )
                 self.assertEqual(state.status, expected)
                 self.assertEqual(state.waiting_reason, reason)
@@ -111,7 +111,7 @@ class PiStateTests(unittest.TestCase):
                     pi_session_state(
                         self.process,
                         proc_root=self.proc,
-                        state_dir=self.state_dir / "codex-cli-monitor" / "pi",
+                        state_dir=self.state_dir / "agent-monitor" / "pi",
                     )
                 )
 
@@ -121,13 +121,13 @@ class PiStateTests(unittest.TestCase):
             pi_session_state(
                 self.process,
                 proc_root=self.proc,
-                state_dir=self.state_dir / "codex-cli-monitor" / "pi",
+                state_dir=self.state_dir / "agent-monitor" / "pi",
             )
         )
 
     def test_symlink_record_is_rejected(self) -> None:
         self._write()
-        directory = self.state_dir / "codex-cli-monitor" / "pi"
+        directory = self.state_dir / "agent-monitor" / "pi"
         target = directory / "target.json"
         (directory / f"{self.pid}.json").rename(target)
         (directory / f"{self.pid}.json").symlink_to(target)
@@ -135,12 +135,12 @@ class PiStateTests(unittest.TestCase):
             pi_session_state(
                 self.process,
                 proc_root=self.proc,
-                state_dir=self.state_dir / "codex-cli-monitor" / "pi",
+                state_dir=self.state_dir / "agent-monitor" / "pi",
             )
         )
 
     def test_duplicate_fields_and_control_characters_are_rejected(self) -> None:
-        directory = self.state_dir / "codex-cli-monitor" / "pi"
+        directory = self.state_dir / "agent-monitor" / "pi"
         path = directory / f"{self.pid}.json"
         record = {
             "schema_version": 1,
@@ -170,7 +170,7 @@ class PiStateTests(unittest.TestCase):
             self.assertEqual(default_pi_state_dir(), pi_state_dir())
             self.assertEqual(
                 default_pi_state_dir(),
-                self.state_dir / "codex-cli-monitor" / "pi",
+                self.state_dir / "agent-monitor" / "pi",
             )
             self.assertEqual(pi_state_health()["record_count"], 0)
 

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from codex_cli_monitor.install_opencode_hooks import (
+from agent_monitor.install_opencode_hooks import (
     OpenCodeHooksConfigError,
     check_hooks,
     install_hooks,
@@ -17,15 +17,15 @@ class InstallOpencodeHooksTests(unittest.TestCase):
     def _repo(self):
         tmp = tempfile.TemporaryDirectory()
         root = Path(tmp.name)
-        (root / "src" / "codex_cli_monitor").mkdir(parents=True)
-        (root / "src" / "codex_cli_monitor" / "opencode_hooks.py").write_text("", encoding="utf-8")
+        (root / "src" / "agent_monitor").mkdir(parents=True)
+        (root / "src" / "agent_monitor" / "opencode_hooks.py").write_text("", encoding="utf-8")
         return root
 
     def test_install_writes_monitor_hooks_and_roundtrips(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp) / "repo"
-            (repo / "src" / "codex_cli_monitor").mkdir(parents=True)
-            (repo / "src" / "codex_cli_monitor" / "opencode_hooks.py").write_text("", encoding="utf-8")
+            (repo / "src" / "agent_monitor").mkdir(parents=True)
+            (repo / "src" / "agent_monitor" / "opencode_hooks.py").write_text("", encoding="utf-8")
             config = Path(tmp) / "opencode.json"
             result = install_hooks(config, repo)
             self.assertTrue(result.changed)
@@ -50,8 +50,8 @@ class InstallOpencodeHooksTests(unittest.TestCase):
     def test_install_preserves_unrelated_config(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp) / "repo"
-            (repo / "src" / "codex_cli_monitor").mkdir(parents=True)
-            (repo / "src" / "codex_cli_monitor" / "opencode_hooks.py").write_text("", encoding="utf-8")
+            (repo / "src" / "agent_monitor").mkdir(parents=True)
+            (repo / "src" / "agent_monitor" / "opencode_hooks.py").write_text("", encoding="utf-8")
             config = Path(tmp) / "opencode.json"
             config.write_text(
                 json.dumps({"model": "custom/model", "hooks": {}}, sort_keys=True),
@@ -66,8 +66,8 @@ class InstallOpencodeHooksTests(unittest.TestCase):
     def test_install_refuses_malformed_config(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp) / "repo"
-            (repo / "src" / "codex_cli_monitor").mkdir(parents=True)
-            (repo / "src" / "codex_cli_monitor" / "opencode_hooks.py").write_text("", encoding="utf-8")
+            (repo / "src" / "agent_monitor").mkdir(parents=True)
+            (repo / "src" / "agent_monitor" / "opencode_hooks.py").write_text("", encoding="utf-8")
             config = Path(tmp) / "opencode.json"
             config.write_text("{ broken json ", encoding="utf-8")
             with self.assertRaises(OpenCodeHooksConfigError):
@@ -77,8 +77,8 @@ class InstallOpencodeHooksTests(unittest.TestCase):
     def test_uninstall_removes_only_monitor_hooks(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp) / "repo"
-            (repo / "src" / "codex_cli_monitor").mkdir(parents=True)
-            (repo / "src" / "codex_cli_monitor" / "opencode_hooks.py").write_text("", encoding="utf-8")
+            (repo / "src" / "agent_monitor").mkdir(parents=True)
+            (repo / "src" / "agent_monitor" / "opencode_hooks.py").write_text("", encoding="utf-8")
             config = Path(tmp) / "opencode.json"
             config.write_text(
                 json.dumps(

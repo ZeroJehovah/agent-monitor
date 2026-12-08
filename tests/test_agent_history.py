@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from codex_cli_monitor.agent_history import AgentHistoryRecorder, _read_records, _state_at
-from codex_cli_monitor.models import (
+from agent_monitor.agent_history import AgentHistoryRecorder, _read_records, _state_at
+from agent_monitor.models import (
     STATUS_RUNNING,
     STATUS_SUCCESS,
     STATUS_WAITING,

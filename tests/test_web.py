@@ -5,8 +5,8 @@ from http.client import HTTPConnection
 import threading
 import unittest
 
-from codex_cli_monitor.api import ApiConfig, ReusableThreadingHTTPServer, make_api_handler
-from codex_cli_monitor.aggregation import ServerIdentity
+from agent_monitor.api import ApiConfig, ReusableThreadingHTTPServer, make_api_handler
+from agent_monitor.aggregation import ServerIdentity
 
 
 class Provider:

@@ -14,11 +14,10 @@ dependencies = []
 
 [project.scripts]
 agent-monitor = "agent_monitor.cli:main"
-codex-monitor = "codex_cli_monitor.cli:main"
-pi-monitor-install-extension = "codex_cli_monitor.install_pi_extension:main"
+agent-monitor-install-pi-extension = "agent_monitor.install_pi_extension:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-codex_cli_monitor = ["web_assets/*.html", "web_assets/*.css", "web_assets/*.js", "web_assets/*.mjs", "web_assets/*.svg", "pi_assets/*.mjs"]
+agent_monitor = ["web_assets/*.html", "web_assets/*.css", "web_assets/*.js", "web_assets/*.mjs", "web_assets/*.svg", "pi_assets/*.mjs"]

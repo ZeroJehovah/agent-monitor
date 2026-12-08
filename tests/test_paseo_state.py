@@ -8,13 +8,13 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from codex_cli_monitor.paseo_state import (
+from agent_monitor.paseo_state import (
     _read_proc_env_value,
     _read_selected_json_fields,
     paseo_sessions,
     reset_paseo_cache,
 )
-from codex_cli_monitor.procfs import read_processes
+from agent_monitor.procfs import read_processes
 from tests.test_monitor import _write_common_proc, _write_process
 
 

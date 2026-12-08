@@ -12,8 +12,8 @@ umask 077
 REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 chmod 700 "${BASH_SOURCE[0]}" 2>/dev/null || true
 DRY_RUN="${DRY_RUN:-0}"
-SERVICE_NAME="codex-monitor-collector.service"
-ENV_DIR="/etc/codex-cli-monitor"
+SERVICE_NAME="agent-monitor-collector.service"
+ENV_DIR="/etc/agent-monitor"
 ENV_FILE="$ENV_DIR/collector.env"
 UNIT_FILE="/etc/systemd/system/$SERVICE_NAME"
 
@@ -78,15 +78,15 @@ TMP_UNIT="$(mktemp)"
 trap 'rm -f "$TMP_ENV" "$TMP_UNIT"' EXIT
 
 {
-  printf 'CODEX_MONITOR_SERVER_ID=%s\n' "$(systemd_quote "$SERVER_ID")"
-  printf 'CODEX_MONITOR_SERVER_NAME=%s\n' "$(systemd_quote "$SERVER_NAME")"
-  printf 'CODEX_MONITOR_AGGREGATOR_URL=%s\n' "$(systemd_quote "$AGGREGATOR_URL")"
-  printf 'CODEX_MONITOR_COLLECTOR_TOKEN=%s\n' "$(systemd_quote "$COLLECTOR_WRITE_TOKEN")"
+  printf 'AGENT_MONITOR_SERVER_ID=%s\n' "$(systemd_quote "$SERVER_ID")"
+  printf 'AGENT_MONITOR_SERVER_NAME=%s\n' "$(systemd_quote "$SERVER_NAME")"
+  printf 'AGENT_MONITOR_AGGREGATOR_URL=%s\n' "$(systemd_quote "$AGGREGATOR_URL")"
+  printf 'AGENT_MONITOR_COLLECTOR_TOKEN=%s\n' "$(systemd_quote "$COLLECTOR_WRITE_TOKEN")"
 } >"$TMP_ENV"
 
 cat >"$TMP_UNIT" <<EOF
 [Unit]
-Description=Codex CLI Monitor Collector
+Description=Agent Monitor Collector
 Wants=network-online.target
 After=network-online.target
 
@@ -119,9 +119,9 @@ fi
 
 if [[ "$INSTALL_HOOKS" == "1" ]]; then
   if [[ "$SERVICE_USER" == "$(id -un)" ]]; then
-    HOME="$SERVICE_HOME" PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m codex_cli_monitor.install_hooks --codex-home "$SERVICE_HOME/.codex" --repo-root "$REPO_ROOT"
+    HOME="$SERVICE_HOME" PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m agent_monitor.install_hooks --codex-home "$SERVICE_HOME/.codex" --repo-root "$REPO_ROOT"
   else
-    "${SUDO[@]}" -u "$SERVICE_USER" env HOME="$SERVICE_HOME" PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m codex_cli_monitor.install_hooks --codex-home "$SERVICE_HOME/.codex" --repo-root "$REPO_ROOT"
+    "${SUDO[@]}" -u "$SERVICE_USER" env HOME="$SERVICE_HOME" PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m agent_monitor.install_hooks --codex-home "$SERVICE_HOME/.codex" --repo-root "$REPO_ROOT"
   fi
 fi
 
@@ -129,9 +129,9 @@ fi
 INSTALL_OPENCODE_HOOKS="${INSTALL_OPENCODE_HOOKS:-0}"
 if [[ "$INSTALL_OPENCODE_HOOKS" == "1" ]]; then
   if [[ "$SERVICE_USER" == "$(id -un)" ]]; then
-    HOME="$SERVICE_HOME" PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m codex_cli_monitor.install_opencode_hooks --config-dir "$SERVICE_HOME/.config/opencode" --repo-root "$REPO_ROOT" || true
+    HOME="$SERVICE_HOME" PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m agent_monitor.install_opencode_hooks --config-dir "$SERVICE_HOME/.config/opencode" --repo-root "$REPO_ROOT" || true
   else
-    "${SUDO[@]}" -u "$SERVICE_USER" env HOME="$SERVICE_HOME" PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m codex_cli_monitor.install_opencode_hooks --config-dir "$SERVICE_HOME/.config/opencode" --repo-root "$REPO_ROOT" || true
+    "${SUDO[@]}" -u "$SERVICE_USER" env HOME="$SERVICE_HOME" PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m agent_monitor.install_opencode_hooks --config-dir "$SERVICE_HOME/.config/opencode" --repo-root "$REPO_ROOT" || true
   fi
 fi
 
@@ -142,7 +142,7 @@ else
   "${SUDO[@]}" -u "$SERVICE_USER" env HOME="$SERVICE_HOME" PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m agent_monitor --stop || true
 fi
 
-"${SUDO[@]}" systemctl disable --now codex-monitor-aggregator.service 2>/dev/null || true
+"${SUDO[@]}" systemctl disable --now agent-monitor-aggregator.service 2>/dev/null || true
 "${SUDO[@]}" install -d -m 0755 "$ENV_DIR"
 "${SUDO[@]}" install -m 0600 "$TMP_ENV" "$ENV_FILE"
 "${SUDO[@]}" install -m 0644 "$TMP_UNIT" "$UNIT_FILE"

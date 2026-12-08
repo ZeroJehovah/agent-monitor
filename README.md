@@ -1,12 +1,12 @@
 # Agent Monitor
 
-`agent-monitor`（原 `codex-cli-monitor`）是一个用于观察本机 Codex CLI、OpenCode CLI、Claude Code CLI、Qoder CLI、Pi CLI 和 Paseo 任务运行状态的小工具。它的目标是低侵入地显示当前打开了多少个会话，并把每个会话归类为少量可直接使用的状态。
+`agent-monitor` 是一个用于观察本机 Codex CLI、OpenCode CLI、Claude Code CLI、Qoder CLI、Pi CLI 和 Paseo 任务运行状态的小工具。它的目标是低侵入地显示当前打开了多少个会话，并把每个会话归类为少量可直接使用的状态。
 
 ## 项目名称与工作区
 
-项目现名为 **Agent Monitor**，源码仓库为
+项目名为 **Agent Monitor**，源码仓库为
 [ZeroJehovah/agent-monitor](https://github.com/ZeroJehovah/agent-monitor)。
-安装后的主命令为 `agent-monitor`，源码目录可直接运行 `./bin/agent-monitor`
+主命令为 `agent-monitor`，源码目录可直接运行 `./bin/agent-monitor`
 或 `PYTHONPATH=src python3 -m agent_monitor`。
 
 维护工作区使用两个独立仓库：
@@ -17,26 +17,24 @@ agent-monitor/                 # 父目录，不是 Git 仓库
 ├── docs/                      # 私有需求、计划与内部文档仓库
 └── src/                       # 本源码仓库
     ├── pyproject.toml
-    ├── src/agent_monitor/     # 新命令与模块入口
-    └── src/codex_cli_monitor/ # 兼容现有集成的实现
+    └── src/agent_monitor/     # 命令、监控实现与打包资源
 ```
 
 本文中的运行、构建和部署命令均在**源码仓库根目录**执行；双仓库工作区下先
 `cd src`。直接克隆本公开仓库即可独立运行、构建和测试，无需私有文档。
 开发检查见 [DEVELOPMENT.md](DEVELOPMENT.md)。
 
-为让现有部署继续工作，保留 `codex-monitor`、`python -m codex_cli_monitor`、
-`CODEX_MONITOR_*` 环境变量、Codex/OpenCode Hook 名称及插件 ID、
-`codex-monitor-*.service`、`/etc/codex-cli-monitor/`、用户配置和状态目录，
-以及 `CodexMonitorWidget.exe`／`CodexMonitorWidget.ini` 与现有注册表设置。
-本文后续出现的这些旧标识均是兼容接口；它们与新入口使用同一份数据。
+项目在所有位置统一使用 `agent-monitor`／`agent_monitor`／`AgentMonitorWidget`
+命名：命令、Python 包、`AGENT_MONITOR_*` 环境变量、Codex/OpenCode Hook 与插件、
+systemd 服务、`/etc/agent-monitor/`、用户配置与状态目录，以及 Windows 的
+`AgentMonitorWidget.exe`／`AgentMonitorWidget.ini` 和注册表设置。仓库中不保留
+旧项目名的别名或兼容层。
 
-项目部署目录使用 `agent-monitor`。从旧目录迁移时，先备份配置、停止本项目进程，
+项目部署目录使用 `agent-monitor`。迁移目录时，先备份配置、停止本项目进程，
 再移动目录并修正所有入口：Linux 的 systemd `WorkingDirectory`、`PYTHONPATH`、
 覆盖配置、Hook、启动脚本和链接；Windows 的登录启动快捷方式、目标路径、工作目录，
 以及存在的 Run 项和计划任务。保留原 INI、env、服务启用状态和面板设置，随后通过
 实际自启动入口重新启动，并核验进程路径、本机健康和聚合器的新快照。
-已打开会话需要旧路径时，可暂留 Linux 兼容软链接；新的服务和启动配置必须指向新目录。
 修改 Codex Hook 命令后，仍需在 Codex 内通过 `/hooks` review/trust，不能通过改写
 信任记录来跳过。
 
@@ -109,7 +107,7 @@ agent-monitor/                 # 父目录，不是 Git 仓库
   `turn.finished`、`permission.requested`/`permission.resolved`、`AskUserQuestion`/
   `ExitPlanMode` 工具请求等生命周期字段；Qoder 的 transcript 与消息正文完全不读取。
 
-- Pi 官方扩展写出的本机快照 `${XDG_STATE_HOME:-~/.local/state}/codex-cli-monitor/pi/<PID>.json`：
+- Pi 官方扩展写出的本机快照 `${XDG_STATE_HOME:-~/.local/state}/agent-monitor/pi/<PID>.json`：
   只含 PID、进程启动 ticks、boot ID、session/turn ID、目录、四种状态之一和等待类别。监控
   同时核对 `/proc/<pid>/stat` 的启动 ticks 与 boot ID，PID 复用或过期快照不会显示。
 - Paseo 引擎 Codex app-server 的进程环境中的 `PASEO_AGENT_ID`/`PASEO_AGENT_CWD`，
@@ -210,17 +208,17 @@ OpenCode 与 Codex CLI 共存显示，使用相同的四种主状态：
 #### 可选：OpenCode 决策插件
 
 OpenCode 会自动发现 `~/.config/opencode/plugin/*.js`。安装器只放进去一个文件
-`codex-monitor-decisions.js`，它订阅 OpenCode 的观察性 `event` 事件流，在提示打开和被回
+`agent-monitor-decisions.js`，它订阅 OpenCode 的观察性 `event` 事件流，在提示打开和被回
 答时各追加一条极小的 JSONL 标记：
 
 插件同时提供 OpenCode v2 的默认 `Plugin.define({ id, setup })` 入口和 v1 的兼容
 `server` 入口。OpenCode v2 会把待确认事件作为 `permission.*`、`form.*` 结构事件投递；
-安装后运行 `opencode plugin list` 应能看到 `codex-cli-monitor.decisions`。
+安装后运行 `opencode plugin list` 应能看到 `agent-monitor.decisions`。
 
 ```bash
-./bin/opencode-monitor-install-plugin            # 安装或更新
-./bin/opencode-monitor-install-plugin --check    # 只检查状态
-./bin/opencode-monitor-install-plugin --uninstall  # 只删除监控自己的插件文件
+./bin/agent-monitor-install-opencode-plugin            # 安装或更新
+./bin/agent-monitor-install-opencode-plugin --check    # 只检查状态
+./bin/agent-monitor-install-opencode-plugin --uninstall  # 只删除监控自己的插件文件
 ```
 
 - 插件只挂观察性的 `event` 流，绝不实现 `permission.ask` 之类能左右 OpenCode 决策的钩子。
@@ -332,7 +330,7 @@ Pi 可能切换会话目录，显示目录以扩展写出的精确会话注册�
 先安装低侵入 hooks。默认只记录 `UserPromptSubmit`、`PermissionRequest` 和 `Stop`：
 
 ```bash
-./bin/codex-monitor-install-hooks
+./bin/agent-monitor-install-hooks
 ```
 
 安装后，在每个正在运行或新打开的 Codex CLI 里执行 `/hooks`，按提示 review/trust 新 hook。这个步骤是 Codex 的安全机制。
@@ -485,7 +483,7 @@ assistant 消息更新时，立即显示 `运行中`，等待新一轮的结构�
 `运行中`。安装方式与行为约束见上文「可选：OpenCode 决策插件」：
 
 ```bash
-./bin/opencode-monitor-install-plugin
+./bin/agent-monitor-install-opencode-plugin
 ```
 
 它与下面的生命周期 hook 相互独立：hook 提升绑定精度，插件提供 `待确认` 信号，装一个、装
@@ -498,19 +496,19 @@ SQLite 只读轮询是默认且最小侵入的方式，无需任何配置。若�
 命令，不修改 OpenCode 本体）：
 
 ```bash
-./bin/opencode-monitor-install-hooks
+./bin/agent-monitor-install-opencode-hooks
 ```
 
 安装后检查：
 
 ```bash
-./bin/opencode-monitor-install-hooks --check
+./bin/agent-monitor-install-opencode-hooks --check
 ```
 
 卸载：
 
 ```bash
-./bin/opencode-monitor-install-hooks --uninstall
+./bin/agent-monitor-install-opencode-hooks --uninstall
 ```
 
 OpenCode 的 hook 配置在其 `~/.config/opencode/opencode.json` 中，与 Codex 的
@@ -554,7 +552,7 @@ Claude Code 会话的 `binding_method` 固定为 `claude_session_registration`�
 的精确比对，不依赖任何启发式。
 
 如果自定义了 Claude Code 的配置目录，把同一个 `CLAUDE_CONFIG_DIR` 环境变量提供给监控进
-程即可（systemd 部署时写进 `/etc/codex-cli-monitor/collector.env` 或 `aggregator.env`）：
+程即可（systemd 部署时写进 `/etc/agent-monitor/collector.env` 或 `aggregator.env`）：
 
 ```bash
 CLAUDE_CONFIG_DIR=/custom/claude PYTHONPATH=src python3 -m agent_monitor
@@ -575,7 +573,7 @@ curl -s http://127.0.0.1:8765/healthz | python3 -m json.tool | grep -A 6 claude_
 ### 监测 Qoder CLI
 
 同一个二进制也会自动监测 Qoder CLI，**无需任何安装或配置步骤**。只要交互式 `qoder`
-进程在运行、持有自己的 run segment，并且已经提交过至少一轮提示词，`codex-monitor
+进程在运行、持有自己的 run segment，并且已经提交过至少一轮提示词，`agent-monitor
 --json` 和 HTTP API 就会把 Qoder 会话与 Codex/OpenCode/Claude Code/Pi 会话一同返回
 （带 `cli_type: "qoder"`）：
 
@@ -623,9 +621,9 @@ curl -s http://127.0.0.1:8765/healthz | python3 -m json.tool | grep -A 7 qoder_s
 Pi 默认不会显示，因为它没有可被零配置读取的精确生命周期文件。先安装可选扩展：
 
 ```bash
-./bin/pi-monitor-install-extension
-./bin/pi-monitor-install-extension --check
-./bin/pi-monitor-install-extension --uninstall
+./bin/agent-monitor-install-pi-extension
+./bin/agent-monitor-install-pi-extension --check
+./bin/agent-monitor-install-pi-extension --uninstall
 ```
 
 安装器只向 `${PI_CODING_AGENT_DIR:-~/.pi/agent}/extensions/agent-monitor.js` 写入一个
@@ -662,7 +660,7 @@ Paseo 任务由正在运行的 Codex app-server 提供准确的 `PASEO_AGENT_ID`
 ## 多服务器部署
 
 Windows 悬浮窗自动记录诊断日志，位置为
-`%LOCALAPPDATA%\CodexMonitorWidget\logs`（可直接粘贴到资源管理器地址栏）。
+`%LOCALAPPDATA%\AgentMonitorWidget\logs`（可直接粘贴到资源管理器地址栏）。
 日志采用 UTC 时间，按分钟分文件；运行中及启动时清理 24 小时前的分钟文件，
 保留精度为一分钟。程序关闭期间不会执行清理，下次启动会补清。
 每分钟最多 64 KiB，超过上限的记录丢弃；磁盘不可写不会阻止悬浮窗运行。
@@ -715,10 +713,10 @@ cd agent-monitor
 
 - `start-server.sh.example`：VPS 聚合服务安装脚本
 - `start-collector.sh.example`：Linux 采集器安装脚本
-- `windows/CodexMonitorWidget/CodexMonitorWidget.ini.example`：Windows 悬浮窗配置模板
+- `windows/AgentMonitorWidget/AgentMonitorWidget.ini.example`：Windows 悬浮窗配置模板
 
 实际配置文件 `start-server.sh`、`start-collector.sh` 和
-`windows/CodexMonitorWidget/CodexMonitorWidget.ini` 已加入 `.gitignore`，可以写入真实
+`windows/AgentMonitorWidget/AgentMonitorWidget.ini` 已加入 `.gitignore`，可以写入真实
 Token，不会被 Git 提交。Windows 构建目录中的配置文件也位于被忽略的 `dist` 中。
 
 ### 2. 生成和分配 Token
@@ -734,7 +732,7 @@ Token 对应关系：
 
 ```text
 VPS API_READ_TOKEN
-    └── Windows CodexMonitorWidget.ini 中的 ApiToken
+    └── Windows AgentMonitorWidget.ini 中的 ApiToken
 
 VPS COLLECTOR_WRITE_TOKEN
     └── 每台 Linux start-collector.sh 中的 COLLECTOR_WRITE_TOKEN
@@ -794,8 +792,8 @@ LISTEN_HOST="0.0.0.0"
 可以先生成并验证 systemd unit，不修改系统：
 
 ```bash
-DRY_RUN=1 ./start-server.sh >/tmp/codex-monitor-aggregator.service
-systemd-analyze verify /tmp/codex-monitor-aggregator.service
+DRY_RUN=1 ./start-server.sh >/tmp/agent-monitor-aggregator.service
+systemd-analyze verify /tmp/agent-monitor-aggregator.service
 ```
 
 正式安装：
@@ -810,17 +808,17 @@ systemd-analyze verify /tmp/codex-monitor-aggregator.service
 2. 为 `SERVICE_USER` 安装 Codex Monitor Hook。
 3. 停止旧的自管 `--daemon` 进程。
 4. 停止同机的采集器 systemd 服务，避免端口和 PID 文件冲突。
-5. 写入 `/etc/codex-cli-monitor/aggregator.env`，权限为 `0600`。
-6. 写入 `/etc/systemd/system/codex-monitor-aggregator.service`。
+5. 写入 `/etc/agent-monitor/aggregator.env`，权限为 `0600`。
+6. 写入 `/etc/systemd/system/agent-monitor-aggregator.service`。
 7. 执行 `systemctl enable --now`，设置开机启动并立即运行。
 
 检查服务：
 
 ```bash
-sudo systemctl status codex-monitor-aggregator.service
-sudo systemctl is-enabled codex-monitor-aggregator.service
-sudo systemctl is-active codex-monitor-aggregator.service
-sudo journalctl -u codex-monitor-aggregator.service -f
+sudo systemctl status agent-monitor-aggregator.service
+sudo systemctl is-enabled agent-monitor-aggregator.service
+sudo systemctl is-active agent-monitor-aggregator.service
+sudo journalctl -u agent-monitor-aggregator.service -f
 ```
 
 健康检查不需要 Token：
@@ -893,8 +891,8 @@ AGGREGATOR_URL="https://codex-monitor.aiof.top"
 先进行 dry-run：
 
 ```bash
-DRY_RUN=1 ./start-collector.sh >/tmp/codex-monitor-collector.service
-systemd-analyze verify /tmp/codex-monitor-collector.service
+DRY_RUN=1 ./start-collector.sh >/tmp/agent-monitor-collector.service
+systemd-analyze verify /tmp/agent-monitor-collector.service
 ```
 
 正式安装：
@@ -903,19 +901,19 @@ systemd-analyze verify /tmp/codex-monitor-collector.service
 ./start-collector.sh
 ```
 
-脚本会安装 Hook、将 Token 写入 `/etc/codex-cli-monitor/collector.env`，并创建、启用：
+脚本会安装 Hook、将 Token 写入 `/etc/agent-monitor/collector.env`，并创建、启用：
 
 ```text
-/etc/systemd/system/codex-monitor-collector.service
+/etc/systemd/system/agent-monitor-collector.service
 ```
 
 检查采集器：
 
 ```bash
-sudo systemctl status codex-monitor-collector.service
-sudo systemctl is-enabled codex-monitor-collector.service
-sudo systemctl is-active codex-monitor-collector.service
-sudo journalctl -u codex-monitor-collector.service -f
+sudo systemctl status agent-monitor-collector.service
+sudo systemctl is-enabled agent-monitor-collector.service
+sudo systemctl is-active agent-monitor-collector.service
+sudo journalctl -u agent-monitor-collector.service -f
 ```
 
 本机诊断 API：
@@ -940,38 +938,38 @@ Bearer Token。采集日志使用 UTC 时间戳，在首次失败、持续失败
 该入口先加载受保护的配置，再使用完整参数停止旧实例、启动后台服务，确保重启后仍然
 向聚合端上报。它不会安装系统服务。
 
-配置文件默认为 `~/.config/codex-cli-monitor/collector.env`，跟随 `XDG_CONFIG_HOME`；
-也可用 `CODEX_MONITOR_ENV_FILE` 指定其他路径。首次部署时创建这个文件，填写：
+配置文件默认为 `~/.config/agent-monitor/collector.env`，跟随 `XDG_CONFIG_HOME`；
+也可用 `AGENT_MONITOR_ENV_FILE` 指定其他路径。首次部署时创建这个文件，填写：
 
 ```bash
-CODEX_MONITOR_SERVER_ID=my-local-server
-CODEX_MONITOR_SERVER_NAME="My Local Server"
-CODEX_MONITOR_AGGREGATOR_URL=https://codex-monitor.aiof.top
-CODEX_MONITOR_COLLECTOR_TOKEN=REPLACE_WITH_COLLECTOR_WRITE_TOKEN
-CODEX_MONITOR_COLLECTOR_ENABLED=1
-CODEX_MONITOR_LOCAL_HOST=127.0.0.1
-CODEX_MONITOR_LOCAL_PORT=8765
-CODEX_MONITOR_COLLECTOR_INTERVAL=0.5
-CODEX_MONITOR_LOCAL_CACHE_SECONDS=0.05
+AGENT_MONITOR_SERVER_ID=my-local-server
+AGENT_MONITOR_SERVER_NAME="My Local Server"
+AGENT_MONITOR_AGGREGATOR_URL=https://codex-monitor.aiof.top
+AGENT_MONITOR_COLLECTOR_TOKEN=REPLACE_WITH_COLLECTOR_WRITE_TOKEN
+AGENT_MONITOR_COLLECTOR_ENABLED=1
+AGENT_MONITOR_LOCAL_HOST=127.0.0.1
+AGENT_MONITOR_LOCAL_PORT=8765
+AGENT_MONITOR_COLLECTOR_INTERVAL=0.5
+AGENT_MONITOR_LOCAL_CACHE_SECONDS=0.05
 ```
 
 聚合地址和上报 Token 为必填项；Token 必须与聚合端接受的写入 Token 一致，保存在
 环境中，不进入进程命令行。其余字段可省略：服务器 ID 和名称默认使用主机名，其他
-默认值如上。`CODEX_MONITOR_COLLECTOR_ENABLED=0` 会拒绝启动，`CODEX_MONITOR_PYTHON`
+默认值如上。`AGENT_MONITOR_COLLECTOR_ENABLED=0` 会拒绝启动，`AGENT_MONITOR_PYTHON`
 可以覆盖默认的 `python3`。配置文件使用 shell 赋值语法，名称包含空格时加引号。
 
 ```bash
-chmod 600 ~/.config/codex-cli-monitor/collector.env
+chmod 600 ~/.config/agent-monitor/collector.env
 ./start-local-collector.sh
 curl http://127.0.0.1:8765/healthz
 ```
 
-PID 和日志保存在 `~/.local/state/codex-cli-monitor/`，跟随 `XDG_STATE_HOME`。
+PID 和日志保存在 `~/.local/state/agent-monitor/`，跟随 `XDG_STATE_HOME`。
 确认 `/healthz` 存在 `collector` 字段且 `healthy=true`，再检查聚合端出现本机服务器。
 只有本地 `/api/sessions` 返回会话，不代表上报已启用。
 
 常驻 API 同时在本机保存 24 小时的 agent 进程/会话变动历史：
-`~/.local/state/codex-cli-monitor/agent-history/`（跟随
+`~/.local/state/agent-monitor/agent-history/`（跟随
 `XDG_STATE_HOME`），每分钟一个 JSONL 文件。它只包含 CLI、程序名、PID/PPID、进程启动时间、工作目录、session/turn
 ID、结构化状态和观测时间；不会记录命令行、提示词、回答、工具内容或凭证，也不会上传到聚合器。
 目录权限为 `0700`，文件权限为 `0600`。监控每秒写一次轻量心跳、每分钟写一次活动会话检查点，按 24 小时滚动清理；
@@ -996,7 +994,7 @@ Monitor marker 的 command handler，同一 matcher group 内的第三方 handle
 原文件。也可以手动安装：
 
 ```bash
-./bin/codex-monitor-install-hooks
+./bin/agent-monitor-install-hooks
 ```
 
 默认安装的事件固定为：
@@ -1014,7 +1012,7 @@ Stop
 安装的 `SessionStart` 会在下次运行安装器时移除。仅在排查工具生命周期时临时启用后两者：
 
 ```bash
-./bin/codex-monitor-install-hooks --include-tool-events
+./bin/agent-monitor-install-hooks --include-tool-events
 ```
 
 工具诊断也只保存 `session_id`、`turn_id`、`tool_name` 和 `tool_use_id` 等白名单元数据，
@@ -1024,7 +1022,7 @@ Stop
 指定其他 Codex 用户目录：
 
 ```bash
-./bin/codex-monitor-install-hooks \
+./bin/agent-monitor-install-hooks \
   --codex-home /home/alice/.codex \
   --repo-root "$PWD"
 ```
@@ -1038,13 +1036,13 @@ Hook 配置文件默认位置：
 Hook 生命周期日志默认位置：
 
 ```text
-~/.local/state/codex-cli-monitor/hooks.jsonl
+~/.local/state/agent-monitor/hooks.jsonl
 ```
 
 检查安装状态而不修改文件：
 
 ```bash
-./bin/codex-monitor-install-hooks --check
+./bin/agent-monitor-install-hooks --check
 ```
 
 检查会报告配置是否有效、默认事件是否齐全、命令中的仓库路径是否仍存在、是否残留非默认
@@ -1077,13 +1075,13 @@ python3 -m json.tool ~/.codex/hooks.json >/dev/null
 检查 Hook 是否产生事件：
 
 ```bash
-tail -f ~/.local/state/codex-cli-monitor/hooks.jsonl
+tail -f ~/.local/state/agent-monitor/hooks.jsonl
 ```
 
 新记录使用 schema v2，并保存稳定的 `session_id`/`turn_id`；schema v1 历史记录继续兼容
 读取。日志使用 `0600` 权限、跨进程短时 advisory lock 和单次 `os.write` 追加。活动文件
 默认到 8 MiB 后轮转，保留 `hooks.jsonl.1`、`hooks.jsonl.2` 两代，因此正常事件日志约束
-在 24 MiB 附近；可通过 `CODEX_MONITOR_HOOK_LOG_MAX_BYTES` 调整单代阈值。读取器只反向
+在 24 MiB 附近；可通过 `AGENT_MONITOR_HOOK_LOG_MAX_BYTES` 调整单代阈值。读取器只反向
 读取所需尾部，跳过 NUL、截断尾行和无效 JSON，不自动修改历史日志。Hook 内部的 stdin
 损坏、payload 超限、锁竞争、只读目录、磁盘写入或轮转错误都 fail-open：快速返回 0、
 不输出正文，也不会失败、阻塞或改变 Codex turn。
@@ -1097,7 +1095,7 @@ OpenCode 侧的 `opencode_hooks.decisions` 用来排查 `待确认`：给出决�
 大小、轮转代数、最近事件时间、有效记录数，以及当前仍未被回答的提示数量
 （`pending_decisions`）。同样不含类别之外的任何提示内容。
 
-如果移动了仓库目录，必须重新运行对应安装脚本或 `codex-monitor-install-hooks`，因为 Hook 命令中记录了仓库的绝对路径。随后运行 `--check` 并重新 `/hooks` trust。
+如果移动了仓库目录，必须重新运行对应安装脚本或 `agent-monitor-install-hooks`，因为 Hook 命令中记录了仓库的绝对路径。随后运行 `--check` 并重新 `/hooks` trust。
 
 同一台机器如果有多个 Linux 用户分别运行 Codex，需要为每个用户分别安装 Hook 和采集服务，并使用不同的 systemd unit 名称、PID 文件和本机 API 端口；默认模板针对一个 Codex 用户设计。
 
@@ -1106,24 +1104,24 @@ OpenCode 侧的 `opencode_hooks.decisions` 用来排查 `待确认`：给出决�
 Windows 前端发布目录只包含两个文件：
 
 ```text
-dist/CodexMonitorWidget-win-x64/CodexMonitorWidget.exe
-dist/CodexMonitorWidget-win-x64/CodexMonitorWidget.ini
+dist/AgentMonitorWidget-win-x64/AgentMonitorWidget.exe
+dist/AgentMonitorWidget-win-x64/AgentMonitorWidget.ini
 ```
 
 `dist` 被 Git 忽略，因此全新 clone 不会自带发布目录。可以从已经构建的机器复制该目
 录，或者按照后文“构建 Windows x64 exe”步骤在 Linux/WSL 构建。构建过程会从配置
-模板生成同目录的 `CodexMonitorWidget.ini`。
+模板生成同目录的 `AgentMonitorWidget.ini`。
 
 用记事本打开配置文件：
 
 ```powershell
-notepad .\dist\CodexMonitorWidget-win-x64\CodexMonitorWidget.ini
+notepad .\dist\AgentMonitorWidget-win-x64\AgentMonitorWidget.ini
 ```
 
 配置格式：
 
 ```ini
-[CodexMonitorWidget]
+[AgentMonitorWidget]
 ApiUrl=https://codex-monitor.aiof.top/api/sessions
 ApiToken=填写 VPS 的 API_READ_TOKEN
 ```
@@ -1138,10 +1136,10 @@ ApiToken=填写 VPS 的 API_READ_TOKEN
 保存后，直接双击：
 
 ```powershell
-.\dist\CodexMonitorWidget-win-x64\CodexMonitorWidget.exe
+.\dist\AgentMonitorWidget-win-x64\AgentMonitorWidget.exe
 ```
 
-程序始终从 exe 所在目录读取固定文件名 `CodexMonitorWidget.ini`。配置文件包含明文只读
+程序始终从 exe 所在目录读取固定文件名 `AgentMonitorWidget.ini`。配置文件包含明文只读
 Token，应只交给需要运行悬浮窗的 Windows 用户。前端具有单实例保护；重复双击不会出
 现多个悬浮窗。
 
@@ -1150,21 +1148,21 @@ Token，应只交给需要运行悬浮窗的 Windows 用户。前端具有单实
 聚合服务：
 
 ```bash
-sudo systemctl start codex-monitor-aggregator.service
-sudo systemctl stop codex-monitor-aggregator.service
-sudo systemctl restart codex-monitor-aggregator.service
-sudo systemctl enable codex-monitor-aggregator.service
-sudo systemctl disable codex-monitor-aggregator.service
+sudo systemctl start agent-monitor-aggregator.service
+sudo systemctl stop agent-monitor-aggregator.service
+sudo systemctl restart agent-monitor-aggregator.service
+sudo systemctl enable agent-monitor-aggregator.service
+sudo systemctl disable agent-monitor-aggregator.service
 ```
 
 采集器：
 
 ```bash
-sudo systemctl start codex-monitor-collector.service
-sudo systemctl stop codex-monitor-collector.service
-sudo systemctl restart codex-monitor-collector.service
-sudo systemctl enable codex-monitor-collector.service
-sudo systemctl disable codex-monitor-collector.service
+sudo systemctl start agent-monitor-collector.service
+sudo systemctl stop agent-monitor-collector.service
+sudo systemctl restart agent-monitor-collector.service
+sudo systemctl enable agent-monitor-collector.service
+sudo systemctl disable agent-monitor-collector.service
 ```
 
 ### 8. 更新代码
@@ -1180,10 +1178,10 @@ VPS：
 ```bash
 cd /path/to/agent-monitor
 git pull --ff-only
-./bin/codex-monitor-install-hooks
-./bin/codex-monitor-install-hooks --check
-sudo systemctl restart codex-monitor-aggregator.service
-sudo systemctl status codex-monitor-aggregator.service
+./bin/agent-monitor-install-hooks
+./bin/agent-monitor-install-hooks --check
+sudo systemctl restart agent-monitor-aggregator.service
+sudo systemctl status agent-monitor-aggregator.service
 ```
 
 采集服务器：
@@ -1191,17 +1189,17 @@ sudo systemctl status codex-monitor-aggregator.service
 ```bash
 cd /path/to/agent-monitor
 git pull --ff-only
-./bin/codex-monitor-install-hooks
-./bin/codex-monitor-install-hooks --check
-sudo systemctl restart codex-monitor-collector.service
-sudo systemctl status codex-monitor-collector.service
+./bin/agent-monitor-install-hooks
+./bin/agent-monitor-install-hooks --check
+sudo systemctl restart agent-monitor-collector.service
+sudo systemctl status agent-monitor-collector.service
 ```
 
 没有 systemd 的本机采集器更新源码后，执行 `./start-local-collector.sh`，继续使用原来的
 `collector.env`。验证本地 `collector` 健康信息及聚合端的本机会话。
 
-Windows 悬浮窗：退出正在运行的旧程序，保留现有 `CodexMonitorWidget.ini`，用重新构
-建的 `CodexMonitorWidget.exe` 覆盖旧文件后再次双击。只有配置字段发生变化时才需要
+Windows 悬浮窗：退出正在运行的旧程序，保留现有 `AgentMonitorWidget.ini`，用重新构
+建的 `AgentMonitorWidget.exe` 覆盖旧文件后再次双击。只有配置字段发生变化时才需要
 同步新的 INI 模板。
 
 Web 面板随 Python 服务源码或安装包一起更新；重启聚合服务后刷新网页即可，无需独立构建、
@@ -1223,30 +1221,30 @@ Web 面板随 Python 服务源码或安装包一起更新；重启聚合服务�
 卸载 VPS 聚合服务：
 
 ```bash
-sudo systemctl disable --now codex-monitor-aggregator.service
-sudo rm -f /etc/systemd/system/codex-monitor-aggregator.service
-sudo rm -f /etc/codex-cli-monitor/aggregator.env
+sudo systemctl disable --now agent-monitor-aggregator.service
+sudo rm -f /etc/systemd/system/agent-monitor-aggregator.service
+sudo rm -f /etc/agent-monitor/aggregator.env
 sudo systemctl daemon-reload
 ```
 
 卸载采集器：
 
 ```bash
-sudo systemctl disable --now codex-monitor-collector.service
-sudo rm -f /etc/systemd/system/codex-monitor-collector.service
-sudo rm -f /etc/codex-cli-monitor/collector.env
+sudo systemctl disable --now agent-monitor-collector.service
+sudo rm -f /etc/systemd/system/agent-monitor-collector.service
+sudo rm -f /etc/agent-monitor/collector.env
 sudo systemctl daemon-reload
 ```
 
 卸载 Windows 悬浮窗：从右键菜单退出程序，然后删除
-`CodexMonitorWidget.exe` 和 `CodexMonitorWidget.ini`。程序没有安装 Windows Service
+`AgentMonitorWidget.exe` 和 `AgentMonitorWidget.ini`。程序没有安装 Windows Service
 或计划任务。
 
 删除 systemd 服务不会自动删除 `~/.codex/hooks.json` 中的 Monitor Hook。使用安装器卸载
 只会移除 Monitor handler，并保留第三方 Hook 和其他用户字段：
 
 ```bash
-./bin/codex-monitor-install-hooks --uninstall
+./bin/agent-monitor-install-hooks --uninstall
 ```
 
 卸载发生实际配置变化后仍需在 Codex 中执行 `/hooks` 审查。事件历史默认保留用于诊断；
@@ -1256,18 +1254,18 @@ sudo systemctl daemon-reload
 
 #### 聚合 API 返回 401
 
-- Windows `CodexMonitorWidget.ini` 中的 `ApiToken` 或 curl 使用的 Token 必须等于 VPS
+- Windows `AgentMonitorWidget.ini` 中的 `ApiToken` 或 curl 使用的 Token 必须等于 VPS
   的 `API_READ_TOKEN`。
 - 采集器上报使用的是另一个 `COLLECTOR_WRITE_TOKEN`，不能用来读取 API。
-- 修改 Token 后重新运行安装脚本，或更新 `/etc/codex-cli-monitor/*.env` 后重启服务。
+- 修改 Token 后重新运行安装脚本，或更新 `/etc/agent-monitor/*.env` 后重启服务。
 
 #### VPS 看不到采集服务器
 
 依次检查：
 
 ```bash
-sudo systemctl status codex-monitor-collector.service
-sudo journalctl -u codex-monitor-collector.service -n 100 --no-pager
+sudo systemctl status agent-monitor-collector.service
+sudo journalctl -u agent-monitor-collector.service -n 100 --no-pager
 curl http://127.0.0.1:8765/healthz
 ```
 
@@ -1285,7 +1283,7 @@ curl --noproxy '*' https://codex-monitor.aiof.top/healthz
 #### 状态不更新、没有会话行或结果不准确
 
 - 确认 systemd 服务的 `SERVICE_USER` 与运行 Codex 的用户一致。
-- 运行 `./bin/codex-monitor-install-hooks --check`，修复未安装、陈旧路径、损坏配置或显式关闭。
+- 运行 `./bin/agent-monitor-install-hooks --check`，修复未安装、陈旧路径、损坏配置或显式关闭。
 - 在 Codex 中执行 `/hooks` 并确认 Hook 已受信任。
 - 查看 `curl http://127.0.0.1:8765/healthz` 中的 `hooks.installation` 和 `hooks.runtime`。
 - 检查 Hook 日志是否更新；有活动 Codex 但长期无事件时，只能判断“可能未 trust 或被禁用”，不能据此断言具体原因。
@@ -1313,7 +1311,7 @@ Claude Code 这条路径不涉及 hook，排查顺序如下：
 - 确认运行监控的用户与运行 Claude Code 的用户一致；`/healthz` 的
   `claude_state.home` 会显示监控实际解析到的目录。
 - 自定义过 `CLAUDE_CONFIG_DIR` 时，把同一个环境变量加进 systemd 的
-  `/etc/codex-cli-monitor/collector.env`（或 `aggregator.env`）并重启服务。
+  `/etc/agent-monitor/collector.env`（或 `aggregator.env`）并重启服务。
 - `claude_state.registered_sessions` 为 0 但确有交互式会话在跑，说明监控读到的是另一个
   home 目录。
 
@@ -1329,7 +1327,7 @@ Qoder 这条路径同样不涉及 hook，排查顺序如下：
 - 确认运行监控的用户与运行 Qoder 的用户一致；`/healthz` 的 `qoder_state.home`、
   `sessions_dir_exists`、`session_directories`、`segments` 会显示监控实际看到的状态。
 - 自定义过 Qoder 配置目录时，把 `QODER_CONFIG_DIR` 加进 systemd 的
-  `/etc/codex-cli-monitor/collector.env`（或 `aggregator.env`）并重启服务；用
+  `/etc/agent-monitor/collector.env`（或 `aggregator.env`）并重启服务；用
   `--config-dir` 启动的 Qoder 无需额外配置。
 - `qoder -p`/`--print` 一次性调用、没有 TTY 的 headless/remote worker 按设计排除。
 
@@ -1344,9 +1342,9 @@ Qoder 这条路径同样不涉及 hook，排查顺序如下：
 
 `待确认` 只来自明确的结构化信号，缺信号时按设计退回 `运行中`。按 CLI 分别检查：
 
-- Codex：`./bin/codex-monitor-install-hooks --check` 确认 `PermissionRequest` 已安装，并在
+- Codex：`./bin/agent-monitor-install-hooks --check` 确认 `PermissionRequest` 已安装，并在
   Codex 内执行 `/hooks` 重新 review/trust（新增事件会使旧的 trust hash 失效）。
-- OpenCode：`./bin/opencode-monitor-install-plugin --check` 确认决策插件已安装；插件是
+- OpenCode：`./bin/agent-monitor-install-opencode-plugin --check` 确认决策插件已安装；插件是
   OpenCode 唯一的 `待确认` 来源，没装就只会显示 `运行中`。安装后需要重启 OpenCode 才会
   加载插件。`/healthz` 的 `opencode_hooks.decisions.record_count` 保持为 0，说明插件没被
   加载或没有收到事件。
@@ -1358,7 +1356,7 @@ Qoder 这条路径同样不涉及 hook，排查顺序如下：
   `/healthz` 的 `qoder_state.segments` 大于 0，并确认监控读到的是 Qoder 进程实际使用的
   home 目录。
 
-- Pi：执行 `./bin/pi-monitor-install-extension --check`，并在 Pi 中 `/reload` 或重启；
+- Pi：执行 `./bin/agent-monitor-install-pi-extension --check`，并在 Pi 中 `/reload` 或重启；
   `/healthz` 的 `pi_state.record_count` 为 0 时说明扩展未加载或没有提交过工作。
 
 反过来，某一行长时间停在 `待确认`：Codex 侧最可能是被批准的命令跑得很久且期间不写
@@ -1381,7 +1379,7 @@ sudo install -d -m 0755 /etc/ssh/sshd_config.d
 printf '%s\n' \
   'ClientAliveInterval 30' \
   'ClientAliveCountMax 2' \
-  | sudo tee /etc/ssh/sshd_config.d/90-codex-monitor-client-alive.conf >/dev/null
+  | sudo tee /etc/ssh/sshd_config.d/90-agent-monitor-client-alive.conf >/dev/null
 sudo sshd -t
 sudo systemctl reload ssh.service
 sudo sshd -T | grep -E '^(clientaliveinterval|clientalivecountmax) '
@@ -1393,11 +1391,11 @@ sudo sshd -T | grep -E '^(clientaliveinterval|clientalivecountmax) '
 #### 服务无法启动
 
 ```bash
-sudo systemctl status codex-monitor-aggregator.service
-sudo journalctl -u codex-monitor-aggregator.service -n 100 --no-pager
+sudo systemctl status agent-monitor-aggregator.service
+sudo journalctl -u agent-monitor-aggregator.service -n 100 --no-pager
 
 # 采集器则替换服务名
-sudo systemctl status codex-monitor-collector.service
+sudo systemctl status agent-monitor-collector.service
 ```
 
 常见原因包括端口已被占用、Python 版本过低、仓库路径被移动、`SERVICE_USER` 不存在、Token 仍是占位符或 Tailscale IP 尚未就绪。
@@ -1405,12 +1403,12 @@ sudo systemctl status codex-monitor-collector.service
 #### 安全建议
 
 - 保持实际脚本权限为 `0700`。
-- 保持 `/etc/codex-cli-monitor/*.env` 权限为 `0600`。
+- 保持 `/etc/agent-monitor/*.env` 权限为 `0600`。
 - 优先使用 Tailscale/WireGuard 私网。
 - 公网访问必须使用 HTTPS、反向代理、防火墙和限流。
 - 不要把真实 Token 写入 `.example` 文件或 README。
 - 定期轮换 Token；轮换后更新 Linux 服务环境文件以及 Windows
-  `CodexMonitorWidget.ini`，并重启对应程序。
+  `AgentMonitorWidget.ini`，并重启对应程序。
 
 聚合结果中的每个 session 包含 `server_id`、`server_name`、`server_boot_id`、跨服务器唯一的 `session_key` 和 `server_observed_at`。不同服务器上相同的 PID 或相同目录不会被当作同一会话。
 
@@ -1423,7 +1421,7 @@ https://codex-monitor.aiof.top/?token=你的读取TOKEN
 ```
 
 `/web/?token=你的读取TOKEN` 也是有效入口。token 使用聚合服务的 `API_READ_TOKEN`
-（运行时 `CODEX_MONITOR_API_TOKEN`），与 Windows INI 中的 `ApiToken` 相同，不是采集器
+（运行时 `AGENT_MONITOR_API_TOKEN`），与 Windows INI 中的 `ApiToken` 相同，不是采集器
 的写入 token。若 token 含有 `+`、`&`、`/`、`=` 等特殊字符，请对参数值进行 URL 编码。
 必须且只能提供一个非空 `token` 参数；缺失、重复或错误时返回 HTTP 401，页面不会连接
 后端。服务未配置读取 token 时，网页返回 HTTP 503，避免将无鉴权的本地 API 意外作为
@@ -1456,7 +1454,7 @@ https://codex-monitor.aiof.top/?token=你的读取TOKEN
 
 ## Windows 悬浮窗
 
-Windows 前端在 `windows/CodexMonitorWidget`。它是一个轻量原生 Win32 小型矩形
+Windows 前端在 `windows/AgentMonitorWidget`。它是一个轻量原生 Win32 小型矩形
 桌面悬浮窗，同一 Windows 登录会话内只允许启动一个实例；如果已经运行，再次启动
 exe 会直接退出，不会打开第二个悬浮窗。它通过 WebSocket 接收秒级状态变化，同时每
 5 秒用 `/api/sessions` 做一次权威对账；连接超过 60 秒会主动轮换，来自旧连接或旧
@@ -1524,63 +1522,63 @@ Claude Code、Qoder、Pi 与 Paseo 任务会并列显示在同一张表里，圆
 Windows 发布目录固定使用一个 exe 和一个同目录配置文件。编辑：
 
 ```powershell
-notepad .\dist\CodexMonitorWidget-win-x64\CodexMonitorWidget.ini
+notepad .\dist\AgentMonitorWidget-win-x64\AgentMonitorWidget.ini
 ```
 
-写入聚合 API 地址和读取 Token 后，直接双击同目录的 `CodexMonitorWidget.exe`。程序不
+写入聚合 API 地址和读取 Token 后，直接双击同目录的 `AgentMonitorWidget.exe`。程序不
 需要 PowerShell、环境变量、Windows Service 或计划任务安装脚本。
 
 构建 Windows x64 exe：
 
 ```bash
-# 打包 Windows x64 悬浮窗，输出到 dist/CodexMonitorWidget-win-x64/
-windows/CodexMonitorWidget/build-widget.sh
+# 打包 Windows x64 悬浮窗，输出到 dist/AgentMonitorWidget-win-x64/
+windows/AgentMonitorWidget/build-widget.sh
 ```
 
 这条命令不需要 root 权限，也不要求在系统里预装 mingw-w64。脚本会把 Ubuntu 的
 `mingw-w64` 相关 deb 包下载并解包到私有目录（默认 `/tmp/codex-mingw`，可用
-`CODEX_MONITOR_MINGW_CACHE` 改到持久位置），随后用该目录里的
+`AGENT_MONITOR_MINGW_CACHE` 改到持久位置），随后用该目录里的
 `x86_64-w64-mingw32-gcc-posix`、binutils 和头文件调用仓库内的 Makefile。缓存已存在
 时会直接复用，因此后续重新打包只需数秒。也可以指定输出目录：
 
 ```bash
-windows/CodexMonitorWidget/build-widget.sh dist/CodexMonitorWidget-win-x64
+windows/AgentMonitorWidget/build-widget.sh dist/AgentMonitorWidget-win-x64
 ```
 
 如果系统（或某个容器镜像）已经装好了 mingw-w64，也可以直接构建：
 
 ```bash
-make -C windows/CodexMonitorWidget
+make -C windows/AgentMonitorWidget
 ```
 
-产出的 `CodexMonitorWidget.exe` 会被复制到发布目录，同时写入与源文件字节一致的副本
-`windows/CodexMonitorWidget/CodexMonitorWidget.exe`；发行目录里已存在的
-`CodexMonitorWidget.ini` 不会被覆盖。部署到 Windows 时，只需要把新的 exe 放到已有
+产出的 `AgentMonitorWidget.exe` 会被复制到发布目录，同时写入与源文件字节一致的副本
+`windows/AgentMonitorWidget/AgentMonitorWidget.exe`；发行目录里已存在的
+`AgentMonitorWidget.ini` 不会被覆盖。部署到 Windows 时，只需要把新的 exe 放到已有
 INI 旁边替换旧文件，然后重新启动悬浮窗。exe 本身不进 git（见 `.gitignore`）。
 
 发布目录应当恰好包含：
 
 ```text
-CodexMonitorWidget.exe
-CodexMonitorWidget.ini
+AgentMonitorWidget.exe
+AgentMonitorWidget.ini
 ```
 
 配置文件示例：
 
 ```ini
-[CodexMonitorWidget]
+[AgentMonitorWidget]
 ApiUrl=https://codex-monitor.aiof.top/api/sessions
 ApiToken=
 ```
 
-保存配置后双击 `CodexMonitorWidget.exe`。为了兼容旧用法，如果同目录没有 INI，程序
-仍会读取 `CODEX_MONITOR_API_URL` 和 `CODEX_MONITOR_API_TOKEN`；第一个命令行参数仍可
+保存配置后双击 `AgentMonitorWidget.exe`。为了兼容旧用法，如果同目录没有 INI，程序
+仍会读取 `AGENT_MONITOR_API_URL` 和 `AGENT_MONITOR_API_TOKEN`；第一个命令行参数仍可
 覆盖 API URL。
 
 命令行兼容示例：
 
 ```powershell
-.\CodexMonitorWidget.exe http://127.0.0.1:8765
+.\AgentMonitorWidget.exe http://127.0.0.1:8765
 ```
 
 ## 可选 shim
@@ -1595,7 +1593,7 @@ codex
 这个 shim 会把启动记录写到：
 
 ```text
-${XDG_STATE_HOME:-~/.local/state}/codex-cli-monitor/launches.jsonl
+${XDG_STATE_HOME:-~/.local/state}/agent-monitor/launches.jsonl
 ```
 
 然后执行 `PATH` 后面真正的 `codex`。真实 Codex CLI 会收到原始参数，并保持原来的工作目录语义。

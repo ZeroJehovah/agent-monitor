@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from codex_cli_monitor.procfs import parse_stat, read_network_connections, read_processes
+from agent_monitor.procfs import parse_stat, read_network_connections, read_processes
 
 
 class ProcfsTests(unittest.TestCase):

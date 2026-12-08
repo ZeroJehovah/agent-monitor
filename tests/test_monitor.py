@@ -9,15 +9,15 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
-from codex_cli_monitor.claude_state import (
+from agent_monitor.claude_state import (
     encode_project_dir,
     reset_caches as reset_claude_caches,
 )
-from codex_cli_monitor.qoder_state import reset_caches as reset_qoder_caches
-from codex_cli_monitor.hook_state import append_hook_event
-from codex_cli_monitor.monitor import discover_sessions, inspect_runtime
-from codex_cli_monitor.paseo_state import reset_paseo_cache
-from codex_cli_monitor.terminal_state import MAX_INITIAL_TAIL_BYTES
+from agent_monitor.qoder_state import reset_caches as reset_qoder_caches
+from agent_monitor.hook_state import append_hook_event
+from agent_monitor.monitor import discover_sessions, inspect_runtime
+from agent_monitor.paseo_state import reset_paseo_cache
+from agent_monitor.terminal_state import MAX_INITIAL_TAIL_BYTES
 
 
 def _write_writer_lock(
@@ -902,7 +902,7 @@ class MonitorTests(unittest.TestCase):
             _root, proc, home, hook_log = _runtime(tmp)
             _hook(hook_log, "user_prompt_submit", "session-a", "turn-a")
             with patch(
-                "codex_cli_monitor.procfs.read_network_connections",
+                "agent_monitor.procfs.read_network_connections",
                 side_effect=AssertionError("network scan must not run"),
             ):
                 sessions = discover_sessions(
@@ -1757,7 +1757,7 @@ def _opencode_runtime(status: str):
             os.environ,
             {
                 "OPENCODE_DATA": str(data_dir),
-                "OPENCODE_MONITOR_DECISION_LOG": str(decision_log),
+                "AGENT_MONITOR_OPENCODE_DECISION_LOG": str(decision_log),
             },
         ):
             yield proc, decision_log
@@ -1779,7 +1779,7 @@ def _opencode_v2_runtime():
             os.environ,
             {
                 "OPENCODE_DATA": str(data_dir),
-                "OPENCODE_MONITOR_DECISION_LOG": str(decision_log),
+                "AGENT_MONITOR_OPENCODE_DECISION_LOG": str(decision_log),
             },
         ):
             yield proc
@@ -1818,7 +1818,7 @@ def _opencode_two_session_runtime():
             os.environ,
             {
                 "OPENCODE_DATA": str(data_dir),
-                "OPENCODE_MONITOR_DECISION_LOG": str(decision_log),
+                "AGENT_MONITOR_OPENCODE_DECISION_LOG": str(decision_log),
             },
         ):
             yield proc, decision_log
@@ -1841,7 +1841,7 @@ def _opencode_unanchored_two_open_runtime():
             os.environ,
             {
                 "OPENCODE_DATA": str(data_dir),
-                "OPENCODE_MONITOR_DECISION_LOG": str(decision_log),
+                "AGENT_MONITOR_OPENCODE_DECISION_LOG": str(decision_log),
             },
         ):
             yield proc
@@ -2226,7 +2226,7 @@ def _opencode_stale_resume_runtime():
             os.environ,
             {
                 "OPENCODE_DATA": str(data_dir),
-                "OPENCODE_MONITOR_DECISION_LOG": str(decision_log),
+                "AGENT_MONITOR_OPENCODE_DECISION_LOG": str(decision_log),
             },
         ):
             yield proc, decision_log

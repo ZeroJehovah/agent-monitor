@@ -2,14 +2,14 @@ from __future__ import annotations
 
 import unittest
 
-from codex_cli_monitor.classify import (
+from agent_monitor.classify import (
     infer_status,
     is_claude_process,
     is_codex_process,
     is_qoder_process,
 )
-from codex_cli_monitor.hook_state import HookSessionState
-from codex_cli_monitor.models import NetworkConnection, ProcessInfo, SessionActivity
+from agent_monitor.hook_state import HookSessionState
+from agent_monitor.models import NetworkConnection, ProcessInfo, SessionActivity
 
 
 class ClassifyTests(unittest.TestCase):

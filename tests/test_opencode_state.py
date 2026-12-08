@@ -7,8 +7,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from codex_cli_monitor import opencode_state
-from codex_cli_monitor.opencode_state import (
+from agent_monitor import opencode_state
+from agent_monitor.opencode_state import (
     STATUS_FAILURE,
     STATUS_RUNNING,
     STATUS_SUCCESS,
@@ -17,7 +17,7 @@ from codex_cli_monitor.opencode_state import (
     opencode_db_path,
     scan_opencode_state,
 )
-from codex_cli_monitor.opencode_hook_state import (
+from agent_monitor.opencode_hook_state import (
     append_opencode_hook_event,
     load_opencode_hook_events,
     opencode_hook_log_health,
@@ -1111,7 +1111,7 @@ class OpenCodeHookStateTests(unittest.TestCase):
             env = {"XDG_STATE_HOME": str(Path(tmp) / "state")}
             self.assertEqual(
                 default_opencode_hook_log_path(env),
-                Path(tmp) / "state" / "opencode-cli-monitor" / "hooks.jsonl",
+                Path(tmp) / "state" / "agent-monitor" / "opencode" / "hooks.jsonl",
             )
 
 

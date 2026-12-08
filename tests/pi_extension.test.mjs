@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 const source = await readFile(
-  new URL("../src/codex_cli_monitor/pi_assets/agent-monitor.mjs", import.meta.url),
+  new URL("../src/agent_monitor/pi_assets/agent-monitor.mjs", import.meta.url),
   "utf8",
 );
 
@@ -44,7 +44,7 @@ test("Pi extension publishes only affirmative structured lifecycle states", asyn
       cwd: "/work/pi",
       sessionManager: { getSessionId: () => sessionId },
     };
-    const path = join(root, "codex-cli-monitor", "pi", process.pid + ".json");
+    const path = join(root, "agent-monitor", "pi", process.pid + ".json");
     const readState = async () => JSON.parse(await readFile(path, "utf8"));
 
     handlers.get("session_start")({}, ctx);

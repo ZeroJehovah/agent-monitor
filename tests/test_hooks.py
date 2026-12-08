@@ -10,7 +10,7 @@ from io import BytesIO, StringIO, TextIOWrapper
 from pathlib import Path
 from unittest.mock import patch
 
-from codex_cli_monitor import hooks
+from agent_monitor import hooks
 
 
 def _stdin(payload: bytes) -> TextIOWrapper:
@@ -32,7 +32,7 @@ class HooksTests(unittest.TestCase):
                 "prompt": "do not store",
                 "transcript_path": "/secret/transcript",
             }
-            with patch.dict(os.environ, {"CODEX_MONITOR_HOOK_LOG": str(log_path)}), patch(
+            with patch.dict(os.environ, {"AGENT_MONITOR_HOOK_LOG": str(log_path)}), patch(
                 "sys.stdin", _stdin(json.dumps(incoming).encode())
             ):
                 self.assertEqual(hooks.main(["pre_tool_use", "--ppid", "1234"]), 0)
@@ -57,7 +57,7 @@ class HooksTests(unittest.TestCase):
                 "source": {"assistant": "secret"},
                 "cwd": "/work/a",
             }
-            with patch.dict(os.environ, {"CODEX_MONITOR_HOOK_LOG": str(log_path)}), patch(
+            with patch.dict(os.environ, {"AGENT_MONITOR_HOOK_LOG": str(log_path)}), patch(
                 "sys.stdin", _stdin(json.dumps(incoming).encode())
             ):
                 hooks.main(["session_start"])
@@ -70,7 +70,7 @@ class HooksTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             log_path = Path(tmp) / "hooks.jsonl"
             incoming = b'{"hook_event_name":"Stop","session_id":"s"}'
-            with patch.dict(os.environ, {"CODEX_MONITOR_HOOK_LOG": str(log_path)}), patch(
+            with patch.dict(os.environ, {"AGENT_MONITOR_HOOK_LOG": str(log_path)}), patch(
                 "sys.stdin", _stdin(incoming)
             ):
                 self.assertEqual(hooks.main(["user_prompt_submit"]), 0)
@@ -84,7 +84,7 @@ class HooksTests(unittest.TestCase):
         for incoming in (b"not-json", b"{" + b"x" * (256 * 1024 + 10)):
             with self.subTest(length=len(incoming)), tempfile.TemporaryDirectory() as tmp:
                 log_path = Path(tmp) / "hooks.jsonl"
-                with patch.dict(os.environ, {"CODEX_MONITOR_HOOK_LOG": str(log_path)}), patch(
+                with patch.dict(os.environ, {"AGENT_MONITOR_HOOK_LOG": str(log_path)}), patch(
                     "sys.stdin", _stdin(incoming)
                 ):
                     self.assertEqual(hooks.main(["stop"]), 0)
@@ -95,7 +95,7 @@ class HooksTests(unittest.TestCase):
 
     def test_any_internal_error_returns_zero_without_stdout(self) -> None:
         stdout = StringIO()
-        with patch("codex_cli_monitor.hooks.read_hook_payload_stdin", side_effect=OSError("nope")):
+        with patch("agent_monitor.hooks.read_hook_payload_stdin", side_effect=OSError("nope")):
             with redirect_stdout(stdout):
                 self.assertEqual(hooks.main(["stop"]), 0)
         self.assertEqual(stdout.getvalue(), "")
@@ -103,7 +103,7 @@ class HooksTests(unittest.TestCase):
     def test_timestamp_override_is_preserved(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             log_path = Path(tmp) / "hooks.jsonl"
-            with patch.dict(os.environ, {"CODEX_MONITOR_HOOK_LOG": str(log_path)}), patch(
+            with patch.dict(os.environ, {"AGENT_MONITOR_HOOK_LOG": str(log_path)}), patch(
                 "sys.stdin", _stdin(b'{"hook_event_name":"Stop"}')
             ):
                 hooks.main(["stop", "--timestamp", "42.5"])
@@ -124,7 +124,7 @@ class HooksTests(unittest.TestCase):
                 "permission_request": {"reason": "do not store"},
             }
             stdout = StringIO()
-            with patch.dict(os.environ, {"CODEX_MONITOR_HOOK_LOG": str(log_path)}), patch(
+            with patch.dict(os.environ, {"AGENT_MONITOR_HOOK_LOG": str(log_path)}), patch(
                 "sys.stdin", _stdin(json.dumps(incoming).encode())
             ):
                 with redirect_stdout(stdout):
@@ -143,7 +143,7 @@ class HooksTests(unittest.TestCase):
     def test_permission_request_name_mismatch_is_dropped(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             log_path = Path(tmp) / "hooks.jsonl"
-            with patch.dict(os.environ, {"CODEX_MONITOR_HOOK_LOG": str(log_path)}), patch(
+            with patch.dict(os.environ, {"AGENT_MONITOR_HOOK_LOG": str(log_path)}), patch(
                 "sys.stdin", _stdin(b'{"hook_event_name":"PreToolUse"}')
             ):
                 self.assertEqual(hooks.main(["permission_request"]), 0)
@@ -153,7 +153,7 @@ class HooksTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             log_path = Path(tmp) / "hooks.jsonl"
             durations = []
-            with patch.dict(os.environ, {"CODEX_MONITOR_HOOK_LOG": str(log_path)}):
+            with patch.dict(os.environ, {"AGENT_MONITOR_HOOK_LOG": str(log_path)}):
                 for index in range(100):
                     incoming = json.dumps(
                         {

@@ -9,7 +9,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
-from codex_cli_monitor.hook_state import (
+from agent_monitor.hook_state import (
     append_hook_event,
     hook_log_health,
     load_hook_events,
@@ -205,23 +205,23 @@ class HookStateTests(unittest.TestCase):
 
     def test_lock_rotation_and_disk_errors_are_fail_open(self) -> None:
         failures = (
-            (patch("codex_cli_monitor.hook_state._acquire_lock", side_effect=TimeoutError()), False),
-            (patch("codex_cli_monitor.hook_state._rotate_hook_log", side_effect=OSError("full")), True),
-            (patch("codex_cli_monitor.hook_state.os.write", side_effect=OSError("full")), False),
+            (patch("agent_monitor.hook_state._acquire_lock", side_effect=TimeoutError()), False),
+            (patch("agent_monitor.hook_state._rotate_hook_log", side_effect=OSError("full")), True),
+            (patch("agent_monitor.hook_state.os.write", side_effect=OSError("full")), False),
         )
         for failure, prefill in failures:
             with self.subTest(failure=failure), tempfile.TemporaryDirectory() as tmp:
                 path = Path(tmp) / "hooks.jsonl"
                 if prefill:
                     path.write_bytes(b"x" * 65536)
-                with patch.dict(os.environ, {"CODEX_MONITOR_HOOK_LOG_MAX_BYTES": "65536"}), failure:
+                with patch.dict(os.environ, {"AGENT_MONITOR_HOOK_LOG_MAX_BYTES": "65536"}), failure:
                     result = append_hook_event("stop", cwd="/work/a", path=path)
                 self.assertFalse(result)
 
     def test_rotation_bounds_total_size_and_preserves_recent_events(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "hooks.jsonl"
-            with patch.dict(os.environ, {"CODEX_MONITOR_HOOK_LOG_MAX_BYTES": "65536"}):
+            with patch.dict(os.environ, {"AGENT_MONITOR_HOOK_LOG_MAX_BYTES": "65536"}):
                 for index in range(900):
                     append_hook_event(
                         "user_prompt_submit", cwd="/work/a", ppid=100, path=path,

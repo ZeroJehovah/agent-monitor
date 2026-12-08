@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from codex_cli_monitor.claude_state import (
+from agent_monitor.claude_state import (
     DEFAULT_WAITING_REASON,
     STATUS_FAILURE,
     STATUS_RUNNING,
@@ -24,7 +24,7 @@ from codex_cli_monitor.claude_state import (
     resolve_transcript_path,
     transcript_proves_work_submitted,
 )
-from codex_cli_monitor.models import MAX_WAITING_REASON_LENGTH, ProcessInfo
+from agent_monitor.models import MAX_WAITING_REASON_LENGTH, ProcessInfo
 
 
 SESSION_ID = "c578535a-e73e-4f74-86dd-af2273c5375b"

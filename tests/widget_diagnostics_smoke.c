@@ -1,5 +1,5 @@
 /* Native Windows smoke test; compile with mingw and -lshell32. */
-#include "../windows/CodexMonitorWidget/src/diagnostics.c"
+#include "../windows/AgentMonitorWidget/src/diagnostics.c"
 #include <assert.h>
 
 static void fixture(const wchar_t *name) {

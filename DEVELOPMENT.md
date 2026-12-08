@@ -16,14 +16,15 @@ requirements, plans, and internal environment notes belong in private docs.
 
 ## Commands and compatibility
 
-The distribution and primary command are `agent-monitor`; source checkouts
-can run `./bin/agent-monitor` or `PYTHONPATH=src python3 -m agent_monitor`.
-The `codex-monitor` command and `codex_cli_monitor` implementation package remain
-supported for existing integrations. New and old entry points share one daemon,
-configuration, state directory, and status implementation. Keep existing
-`CODEX_MONITOR_*` variables, Codex/OpenCode hook markers and plugin IDs, service
-names, Windows executable/INI names, registry keys, and diagnostic locations
-compatible. A project rename must not duplicate collectors or lose history.
+The distribution, command, and implementation package are all `agent-monitor`;
+source checkouts can run `./bin/agent-monitor` or
+`PYTHONPATH=src python3 -m agent_monitor`. Every other surface uses the same
+project name: `AGENT_MONITOR_*` variables, Codex/OpenCode hook markers and plugin
+IDs, `agent-monitor-*` services, `/etc/agent-monitor/`, user config and state
+directories, `AgentMonitorWidget.exe`/`AgentMonitorWidget.ini`, registry keys,
+and diagnostic locations. The repository keeps no aliases or compatibility layer
+for the former project name; integrations installed under an old name must be
+reinstalled with `./bin/agent-monitor-install-hooks` or the matching installer.
 
 ## Validation
 
@@ -33,7 +34,7 @@ Python 3.10+ is required. There are no runtime Python dependencies.
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 node --test tests/web_client.test.mjs tests/pi_extension.test.mjs
 python3 -m pip wheel --no-deps . -w dist/wheels
-windows/CodexMonitorWidget/build-widget.sh
+windows/AgentMonitorWidget/build-widget.sh
 git diff --check
 ```
 

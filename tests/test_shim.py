@@ -7,7 +7,7 @@ from contextlib import redirect_stderr
 from io import StringIO
 from pathlib import Path
 
-from codex_cli_monitor.shim import find_real_codex, write_launch_record_best_effort
+from agent_monitor.shim import find_real_codex, write_launch_record_best_effort
 
 
 class ShimTests(unittest.TestCase):

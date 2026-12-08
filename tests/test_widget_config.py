@@ -11,8 +11,8 @@ class WidgetConfigTests(unittest.TestCase):
         template = (
             Path(__file__).parents[1]
             / "windows"
-            / "CodexMonitorWidget"
-            / "CodexMonitorWidget.ini.example"
+            / "AgentMonitorWidget"
+            / "AgentMonitorWidget.ini.example"
         )
         config = configparser.ConfigParser()
 
@@ -20,16 +20,16 @@ class WidgetConfigTests(unittest.TestCase):
             config.read_file(handle)
 
         self.assertEqual(
-            config["CodexMonitorWidget"]["ApiUrl"],
+            config["AgentMonitorWidget"]["ApiUrl"],
             "https://codex-monitor.aiof.top/api/sessions",
         )
-        self.assertEqual(config["CodexMonitorWidget"]["ApiToken"], "")
+        self.assertEqual(config["AgentMonitorWidget"]["ApiToken"], "")
 
     def test_widget_requires_consecutive_empty_responses_before_clearing(self) -> None:
         source = (
             Path(__file__).parents[1]
             / "windows"
-            / "CodexMonitorWidget"
+            / "AgentMonitorWidget"
             / "src"
             / "main.c"
         ).read_text(encoding="utf-8")
@@ -62,7 +62,7 @@ class WidgetConfigTests(unittest.TestCase):
         source = (
             Path(__file__).parents[1]
             / "windows"
-            / "CodexMonitorWidget"
+            / "AgentMonitorWidget"
             / "src"
             / "main.c"
         ).read_text(encoding="utf-8")
@@ -97,7 +97,7 @@ class WidgetConfigTests(unittest.TestCase):
         )
 
     def test_widget_rejects_messages_from_stale_backend_or_connection(self) -> None:
-        root = Path(__file__).parents[1] / "windows" / "CodexMonitorWidget"
+        root = Path(__file__).parents[1] / "windows" / "AgentMonitorWidget"
         source = (root / "src" / "main.c").read_text(encoding="utf-8")
         websocket_header = (root / "src" / "websocket.h").read_text(encoding="utf-8")
         websocket_source = (root / "src" / "websocket.c").read_text(encoding="utf-8")

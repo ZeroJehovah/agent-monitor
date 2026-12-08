@@ -17,12 +17,12 @@ class LocalCollectorLauncherTests(unittest.TestCase):
             root = Path(tmp)
             config = root / "collector.env"
             config.write_text(
-                "CODEX_MONITOR_SERVER_ID=test-local\n"
-                "CODEX_MONITOR_SERVER_NAME='Test Local'\n"
-                "CODEX_MONITOR_AGGREGATOR_URL=https://monitor.invalid\n"
-                "CODEX_MONITOR_COLLECTOR_TOKEN=fixture-secret\n"
-                "CODEX_MONITOR_LOCAL_PORT=8766\n"
-                "CODEX_MONITOR_COLLECTOR_INTERVAL=0.75\n",
+                "AGENT_MONITOR_SERVER_ID=test-local\n"
+                "AGENT_MONITOR_SERVER_NAME='Test Local'\n"
+                "AGENT_MONITOR_AGGREGATOR_URL=https://monitor.invalid\n"
+                "AGENT_MONITOR_COLLECTOR_TOKEN=fixture-secret\n"
+                "AGENT_MONITOR_LOCAL_PORT=8766\n"
+                "AGENT_MONITOR_COLLECTOR_INTERVAL=0.75\n",
                 encoding="utf-8",
             )
             record = root / "calls.jsonl"
@@ -32,13 +32,13 @@ class LocalCollectorLauncherTests(unittest.TestCase):
                 "import json, os, sys\n"
                 "with open(os.environ['COLLECTOR_TEST_RECORD'], 'a') as handle:\n"
                 "    handle.write(json.dumps({'args': sys.argv[1:], "
-                "'token': os.environ.get('CODEX_MONITOR_COLLECTOR_TOKEN')}) + '\\n')\n",
+                "'token': os.environ.get('AGENT_MONITOR_COLLECTOR_TOKEN')}) + '\\n')\n",
                 encoding="utf-8",
             )
             interpreter.chmod(0o700)
             env = self._environment(config)
             env.update({
-                "CODEX_MONITOR_PYTHON": str(interpreter),
+                "AGENT_MONITOR_PYTHON": str(interpreter),
                 "COLLECTOR_TEST_RECORD": str(record),
                 "XDG_STATE_HOME": str(root / "state"),
             })
@@ -68,23 +68,23 @@ class LocalCollectorLauncherTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             config = Path(tmp) / "collector.env"
             config.write_text(
-                "CODEX_MONITOR_AGGREGATOR_URL=https://monitor.invalid\n",
+                "AGENT_MONITOR_AGGREGATOR_URL=https://monitor.invalid\n",
                 encoding="utf-8",
             )
             env = self._environment(config)
-            env["CODEX_MONITOR_PYTHON"] = "/must-not-be-invoked"
+            env["AGENT_MONITOR_PYTHON"] = "/must-not-be-invoked"
             result = subprocess.run(
                 ["bash", str(LAUNCHER)], env=env, capture_output=True, text=True,
             )
 
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("CODEX_MONITOR_COLLECTOR_TOKEN is required", result.stderr)
+            self.assertIn("AGENT_MONITOR_COLLECTOR_TOKEN is required", result.stderr)
             self.assertNotIn("Python interpreter", result.stderr)
 
     @staticmethod
     def _environment(config: Path) -> dict[str, str]:
-        env = {key: value for key, value in os.environ.items() if not key.startswith("CODEX_MONITOR_")}
-        env["CODEX_MONITOR_ENV_FILE"] = str(config)
+        env = {key: value for key, value in os.environ.items() if not key.startswith("AGENT_MONITOR_")}
+        env["AGENT_MONITOR_ENV_FILE"] = str(config)
         return env
 
 
