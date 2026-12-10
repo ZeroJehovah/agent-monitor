@@ -54,7 +54,7 @@ h1 { font-size: 20px; font-weight: 600; letter-spacing: -.5px; margin: 0; }
 .session .dot { box-shadow: 0 0 6px var(--status-color); }
 .session.running .dot { animation: breathe 2.4s ease-in-out infinite; }
 .session.waiting .dot { animation: breathe 4s ease-in-out infinite; }
-@keyframes breathe { 50% { box-shadow: 0 0 13px 3px var(--status-color); opacity: .65; } }
+@keyframes breathe { 50% { transform: scale(1.28); opacity: .72; } }
 .server-empty { padding: 14px 15px; color: var(--muted); font-size: 12px; margin: 0; }
 .empty { padding: 42px 16px; text-align: center; border: 1px dashed #3b3e44; border-radius: 8px; }
 .empty-symbol { font: 32px monospace; letter-spacing: 5px; color: #a1a6af; }
@@ -69,6 +69,7 @@ dialog::backdrop { background: #0009; }
 dl { display: grid; grid-template-columns: 65px minmax(0, 1fr); gap: 14px 16px; font-size: 13px; line-height: 1.7; margin: 0; }
 dt { color: var(--muted); }
 dd { margin: 0; overflow-wrap: anywhere; }
+.detail-notice { margin: 0 0 16px; padding: 9px 11px; border-radius: 7px; background: #302c26; color: #dccab0; font-size: 12px; line-height: 1.7; }
 .access { max-width: 440px; padding: 36px 24px; border: 1px solid #393c42; border-radius: 14px; background: #222; }
 .access h1 { margin: 24px 0 16px; }
 .access p { color: var(--muted); font-size: 13px; line-height: 1.9; }

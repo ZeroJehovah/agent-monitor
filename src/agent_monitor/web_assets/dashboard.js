@@ -9,7 +9,10 @@ const connectionLabels = {
 let currentSnapshot = null;
 let displaySignature = null;
 let selectedSession = null;
+let selectedSessionData = null;
 let connectionState = "connecting";
+const renderedServers = new Map();
+const renderedSessions = new Map();
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -38,6 +41,138 @@ function details(session) {
   ]));
 }
 
+function setDetailNotice(message = "") {
+  const notice = byId("detail-notice");
+  notice.textContent = message;
+  notice.hidden = !message;
+}
+
+function createServerView(server, index) {
+  const section = element("section", `server color-${index % 5}`);
+  const heading = element("header", "server-heading");
+  const title = element("h2", "", server.name || server.id);
+  const count = element("span", "server-count");
+  const empty = element("p", "server-empty", "暂无会话");
+  heading.append(title, count);
+  section.append(heading);
+  return { section, title, count, empty, rows: new Map() };
+}
+
+function createDirectoryView(directory) {
+  const row = element("div", "directory-row");
+  const label = element("div");
+  const normalized = directory.replaceAll("\\", "/").replace(/\/$/, "");
+  const name = element("p", "directory-name", normalized.split("/").pop() || directory);
+  const path = element("p", "directory-path", directory);
+  label.append(name, path);
+  label.title = directory;
+  const dots = element("div", "session-dots");
+  row.append(label, dots);
+  return { row, dots, path, label };
+}
+
+function createSessionButton(session) {
+  const button = element("button", `session ${STATUSES[session.status]}`);
+  button.type = "button";
+  button.dataset.sessionKey = session.session_key;
+  button.setAttribute("aria-haspopup", "dialog");
+  button.append(element("span", "dot"));
+  button.addEventListener("click", () => {
+    const latest = currentSnapshot?.sessions.find(item => item.session_key === button.dataset.sessionKey);
+    if (!latest) return;
+    selectedSession = latest.session_key;
+    selectedSessionData = latest;
+    setDetailNotice();
+    details(latest);
+    byId("details").showModal();
+  });
+  return button;
+}
+
+function renderSessions(servers, sessions) {
+  const container = byId("servers");
+  const activeServers = new Set();
+  const activeSessions = new Set();
+  const ordered = [...servers].sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id) || a.id.localeCompare(b.id));
+
+  ordered.forEach((server, index) => {
+    activeServers.add(server.id);
+    let view = renderedServers.get(server.id);
+    if (!view) {
+      view = createServerView(server, index);
+      renderedServers.set(server.id, view);
+    }
+    const className = `server color-${index % 5}`;
+    if (view.section.className !== className) view.section.className = className;
+    view.title.textContent = server.name || server.id;
+
+    const local = sessions.filter(session => session.server_id === server.id)
+      .sort((a, b) => (a.started_at ?? Infinity) - (b.started_at ?? Infinity) || a.pid - b.pid);
+    view.count.textContent = `${local.length} 个会话`;
+    if (local.length) view.empty.remove();
+    else view.section.append(view.empty);
+
+    const groups = new Map();
+    for (const session of local) {
+      const directory = session.directory || "未知目录";
+      if (!groups.has(directory)) groups.set(directory, []);
+      groups.get(directory).push(session);
+    }
+
+    const activeDirectories = new Set(groups.keys());
+    let rowIndex = 1;
+    groups.forEach((group, directory) => {
+      let row = view.rows.get(directory);
+      if (!row) {
+        row = createDirectoryView(directory);
+        view.rows.set(directory, row);
+      }
+      row.path.textContent = directory;
+      row.label.title = directory;
+      group.forEach((session, buttonIndex) => {
+        activeSessions.add(session.session_key);
+        let button = renderedSessions.get(session.session_key);
+        if (!button) {
+          button = createSessionButton(session);
+          renderedSessions.set(session.session_key, button);
+        }
+        const sessionClass = `session ${STATUSES[session.status]}`;
+        if (button.className !== sessionClass) button.className = sessionClass;
+        button.title = `${cliName(session)} · ${statusText(session)}\n${session.directory || "未知目录"}\nPID ${session.pid} · ${startTime(session)}`;
+        button.setAttribute("aria-label", `${cliName(session)} · ${statusText(session)} · PID ${session.pid} · ${directory}`);
+        const current = row.dots.children[buttonIndex];
+        if (current !== button) row.dots.insertBefore(button, current || null);
+      });
+      const current = view.section.children[rowIndex];
+      if (current !== row.row) view.section.insertBefore(row.row, current || null);
+      rowIndex += 1;
+    });
+
+    for (const [directory, row] of view.rows) {
+      if (!activeDirectories.has(directory)) {
+        row.row.remove();
+        view.rows.delete(directory);
+      }
+    }
+
+    const current = container.children[index];
+    if (current !== view.section) container.insertBefore(view.section, current || null);
+  });
+
+  for (const [sessionKey, button] of renderedSessions) {
+    if (!activeSessions.has(sessionKey)) {
+      button.remove();
+      renderedSessions.delete(sessionKey);
+    }
+  }
+  for (const [serverId, view] of renderedServers) {
+    if (!activeServers.has(serverId)) {
+      view.section.remove();
+      renderedServers.delete(serverId);
+    }
+  }
+}
+
 function render(snapshot) {
   currentSnapshot = snapshot;
   const sessions = snapshot?.sessions || [];
@@ -54,13 +189,22 @@ function render(snapshot) {
     byId("updated").textContent = "";
     byId("updated").removeAttribute("datetime");
   }
-  if (selectedSession) {
+  if (selectedSession && selectedSessionData) {
     const selected = sessions.find(session => session.session_key === selectedSession);
-    if (selected) details(selected);
-    else { byId("details").close(); selectedSession = null; }
+    if (selected) {
+      selectedSessionData = selected;
+      details(selected);
+      setDetailNotice();
+    } else {
+      details(selectedSessionData);
+      setDetailNotice(snapshot
+        ? "该会话未出现在本次同步中，详情会保留至手动关闭。"
+        : "连接暂不可用，保留最近一次会话详情。"
+      );
+    }
   }
 
-  // Ignore timestamps in the rendering key so polling preserves focus and glow.
+  // Ignore observation timestamps and reconcile changed data onto stable nodes.
   const signature = JSON.stringify([
     servers.map(server => [server.id, server.name]),
     sessions.map(session => [session.session_key, session.server_id, session.server_name,
@@ -68,56 +212,7 @@ function render(snapshot) {
   ]);
   if (signature !== displaySignature) {
     displaySignature = signature;
-    const focusedKey = document.activeElement?.dataset.sessionKey;
-    const ordered = [...servers].sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id) || a.id.localeCompare(b.id));
-    const sections = ordered.map((server, index) => {
-      const section = element("section", `server color-${index % 5}`);
-      const rows = new Map();
-      const local = sessions.filter(session => session.server_id === server.id)
-        .sort((a, b) => (a.started_at ?? Infinity) - (b.started_at ?? Infinity) || a.pid - b.pid);
-      const header = element("header", "server-heading");
-      header.append(element("h2", "", server.name || server.id), element("span", "server-count", `${local.length} 个会话`));
-      section.append(header);
-      for (const session of local) {
-        const directory = session.directory || "未知目录";
-        if (!rows.has(directory)) rows.set(directory, []);
-        rows.get(directory).push(session);
-      }
-      for (const [directory, group] of rows) {
-        const row = element("div", "directory-row");
-        const label = element("div");
-        const normalized = directory.replaceAll("\\", "/").replace(/\/$/, "");
-        const name = normalized.split("/").pop() || directory;
-        label.append(element("p", "directory-name", name), element("p", "directory-path", directory));
-        label.title = directory;
-        const dots = element("div", "session-dots");
-        for (const session of group) {
-          const button = element("button", `session ${STATUSES[session.status]}`);
-          button.type = "button";
-          button.dataset.sessionKey = session.session_key;
-          button.title = `${cliName(session)} · ${statusText(session)}\n${session.directory || "未知目录"}\nPID ${session.pid} · ${startTime(session)}`;
-          button.setAttribute("aria-label", `${cliName(session)} · ${statusText(session)} · PID ${session.pid} · ${directory}`);
-          button.setAttribute("aria-haspopup", "dialog");
-          button.append(element("span", "dot"));
-          button.addEventListener("click", () => {
-            const latest = currentSnapshot?.sessions.find(item => item.session_key === session.session_key);
-            if (!latest) return;
-            selectedSession = latest.session_key;
-            details(latest);
-            byId("details").showModal();
-          });
-          dots.append(button);
-        }
-        row.append(label, dots);
-        section.append(row);
-      }
-      if (!local.length) section.append(element("p", "server-empty", "暂无会话"));
-      return section;
-    });
-    byId("servers").replaceChildren(...sections);
-    if (focusedKey) {
-      [...document.querySelectorAll(".session")].find(button => button.dataset.sessionKey === focusedKey)?.focus({ preventScroll: true });
-    }
+    renderSessions(servers, sessions);
   }
   renderConnection();
 }
@@ -144,13 +239,27 @@ const client = new MonitorClient({
   token: tokens.length === 1 ? tokens[0] : "",
   origin: location.origin,
   onSnapshot: render,
-  onState: state => { connectionState = state; renderConnection(); },
+  onState: state => {
+    connectionState = state;
+    if (state === "unauthorized" && byId("details").open) byId("details").close();
+    renderConnection();
+  },
 });
 byId("refresh").addEventListener("click", () => void client.refresh());
 byId("close-details").addEventListener("click", () => byId("details").close());
-byId("details").addEventListener("close", () => { selectedSession = null; });
+byId("details").addEventListener("close", () => {
+  selectedSession = null;
+  selectedSessionData = null;
+  byId("detail-title").textContent = "会话详情";
+  byId("detail-fields").replaceChildren();
+  setDetailNotice();
+});
 document.addEventListener("visibilitychange", () => { if (!document.hidden) void client.refresh(); });
 window.addEventListener("online", () => void client.refresh());
-window.addEventListener("pagehide", () => { client.stop(); render(null); });
+window.addEventListener("pagehide", () => {
+  client.stop();
+  if (byId("details").open) byId("details").close();
+  render(null);
+});
 window.addEventListener("pageshow", () => { client.start(); void client.refresh(); });
 client.start();
