@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,6 +9,22 @@ from agent_monitor.procfs import parse_stat, read_network_connections, read_proc
 
 
 class ProcfsTests(unittest.TestCase):
+    def test_started_at_remains_stable_across_process_scans(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = Path(tmp)
+            (proc / "stat").write_text("btime 1700000000\n", encoding="utf-8")
+            (proc / "uptime").write_text("200.00 0.00\n", encoding="utf-8")
+            _write_process(proc, 100, "codex", "S", 1, ["codex"], "/work/a")
+
+            first = read_processes(proc)[100]
+            (proc / "uptime").write_text("201.00 0.00\n", encoding="utf-8")
+            second = read_processes(proc)[100]
+
+        expected = 1_700_000_000 + 100 / os.sysconf(os.sysconf_names["SC_CLK_TCK"])
+        self.assertEqual(first.started_at, second.started_at)
+        self.assertAlmostEqual(first.started_at, expected)
+        self.assertNotEqual(first.elapsed_seconds, second.elapsed_seconds)
+
     def test_parse_stat_handles_spaces_in_comm(self) -> None:
         stat = _stat_line(42, "codex worker", "S", 1, start_ticks=100)
 

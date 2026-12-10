@@ -28,11 +28,12 @@ TCP_STATES = {
 
 def read_processes(proc_root: Path = Path("/proc")) -> dict[int, ProcessInfo]:
     uptime = _read_uptime(proc_root)
+    boot_time = _read_boot_time(proc_root)
     ticks_per_second = os.sysconf(os.sysconf_names["SC_CLK_TCK"])
     processes: dict[int, ProcessInfo] = {}
 
     for pid_dir in _iter_pid_dirs(proc_root):
-        process = _read_process(pid_dir, uptime, ticks_per_second)
+        process = _read_process(pid_dir, uptime, boot_time, ticks_per_second)
         if process is not None:
             processes[process.pid] = process
 
@@ -75,7 +76,10 @@ def _iter_pid_dirs(proc_root: Path) -> Iterable[Path]:
 
 
 def _read_process(
-    pid_dir: Path, uptime: float | None, ticks_per_second: int
+    pid_dir: Path,
+    uptime: float | None,
+    boot_time: float | None,
+    ticks_per_second: int,
 ) -> ProcessInfo | None:
     stat_text = _read_text(pid_dir / "stat")
     if stat_text is None:
@@ -108,6 +112,9 @@ def _read_process(
     if uptime is not None:
         process_age = uptime - (start_ticks / ticks_per_second)
         elapsed_seconds = max(0.0, process_age)
+    if boot_time is not None:
+        started_at = boot_time + (start_ticks / ticks_per_second)
+    elif elapsed_seconds is not None:
         started_at = time.time() - elapsed_seconds
 
     return ProcessInfo(
@@ -177,6 +184,20 @@ def _read_uptime(proc_root: Path) -> float | None:
         return float(text.split()[0])
     except (IndexError, ValueError):
         return None
+
+
+def _read_boot_time(proc_root: Path) -> float | None:
+    text = _read_text(proc_root / "stat")
+    if text is None:
+        return None
+    for line in text.splitlines():
+        if not line.startswith("btime "):
+            continue
+        try:
+            return float(line.split()[1])
+        except (IndexError, ValueError):
+            return None
+    return None
 
 
 def _read_cmdline(path: Path) -> list[str]:
