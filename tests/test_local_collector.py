@@ -64,6 +64,82 @@ class LocalCollectorLauncherTests(unittest.TestCase):
             self.assertEqual(calls[1]["token"], "fixture-secret")
             self.assertNotIn("fixture-secret", " ".join(launch) + result.stdout + result.stderr)
 
+    def test_foreground_mode_runs_one_supervised_process(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config = root / "collector.env"
+            config.write_text(
+                "AGENT_MONITOR_SERVER_ID=test-local\n"
+                "AGENT_MONITOR_AGGREGATOR_URL=https://monitor.invalid\n"
+                "AGENT_MONITOR_COLLECTOR_TOKEN=fixture-secret\n"
+                "AGENT_MONITOR_LOCAL_PORT=8766\n",
+                encoding="utf-8",
+            )
+            record = root / "calls.jsonl"
+            interpreter = root / "python-fixture"
+            interpreter.write_text(
+                "#!/usr/bin/env python3\n"
+                "import json, os, sys\n"
+                "with open(os.environ['COLLECTOR_TEST_RECORD'], 'a') as handle:\n"
+                "    handle.write(json.dumps({'args': sys.argv[1:]}) + '\\n')\n",
+                encoding="utf-8",
+            )
+            interpreter.chmod(0o700)
+            env = self._environment(config)
+            env.update({
+                "AGENT_MONITOR_PYTHON": str(interpreter),
+                "AGENT_MONITOR_FOREGROUND": "1",
+                "COLLECTOR_TEST_RECORD": str(record),
+                "XDG_STATE_HOME": str(root / "state"),
+            })
+            result = subprocess.run(
+                ["bash", str(LAUNCHER)], env=env, capture_output=True, text=True,
+            )
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            calls = [json.loads(line) for line in record.read_text().splitlines()]
+            self.assertEqual(len(calls), 1)
+            launch = calls[0]["args"]
+            self.assertIn("--serve", launch)
+            self.assertNotIn("--daemon", launch)
+            self.assertNotIn("--stop", launch)
+            self.assertNotIn("--log-file", launch)
+            self.assertEqual(launch[launch.index("--port") + 1], "8766")
+            self.assertNotIn("fixture-secret", " ".join(launch))
+
+    def test_refuses_to_fight_a_supervised_systemd_unit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config = root / "collector.env"
+            config.write_text(
+                "AGENT_MONITOR_AGGREGATOR_URL=https://monitor.invalid\n"
+                "AGENT_MONITOR_COLLECTOR_TOKEN=fixture-secret\n",
+                encoding="utf-8",
+            )
+            state = root / "state"
+            (state / "agent-monitor").mkdir(parents=True)
+            (state / "agent-monitor" / "agent-monitor.pid").write_text(
+                "4242\n", encoding="utf-8"
+            )
+            cgroup_root = root / "proc"
+            (cgroup_root / "4242").mkdir(parents=True)
+            (cgroup_root / "4242" / "cgroup").write_text(
+                "0::/user.slice/agent-monitor-collector.service\n", encoding="utf-8"
+            )
+            env = self._environment(config)
+            env.update({
+                "AGENT_MONITOR_PYTHON": "/must-not-be-invoked",
+                "AGENT_MONITOR_CGROUP_ROOT": str(cgroup_root),
+                "XDG_STATE_HOME": str(state),
+            })
+            result = subprocess.run(
+                ["bash", str(LAUNCHER)], env=env, capture_output=True, text=True,
+            )
+
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("systemctl --user restart", result.stderr)
+            self.assertNotIn("fixture-secret", result.stdout + result.stderr)
+
     def test_missing_credentials_fail_before_stopping_the_existing_service(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             config = Path(tmp) / "collector.env"

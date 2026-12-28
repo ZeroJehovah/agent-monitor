@@ -1,7 +1,13 @@
 from __future__ import annotations
 
 import json
+import os
+import signal
+import socket
+import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 from contextlib import redirect_stdout
@@ -280,6 +286,61 @@ def _stat_line(pid: int, comm: str, state: str, ppid: int) -> str:
         "100",
     ]
     return f"{pid} ({comm}) {' '.join(fields)}\n"
+
+
+class ResidentLifecycleDiagnosticsTests(unittest.TestCase):
+    def test_sigterm_records_bounded_exit_reason(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with socket.socket() as probe:
+                probe.bind(("127.0.0.1", 0))
+                port = probe.getsockname()[1]
+            env = {key: value for key, value in os.environ.items() if not key.startswith("AGENT_MONITOR_")}
+            env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1] / "src")
+            env["XDG_STATE_HOME"] = str(root / "state")
+            process = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "agent_monitor",
+                    "--serve",
+                    "--host",
+                    "127.0.0.1",
+                    "--port",
+                    str(port),
+                    "--cache-seconds",
+                    "0.05",
+                    "--no-agent-history",
+                ],
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            try:
+                deadline = time.monotonic() + 10.0
+                diagnostic = process.stderr
+                assert diagnostic is not None
+                startup = diagnostic.readline()
+                while startup and "server starting" not in startup and time.monotonic() < deadline:
+                    startup = diagnostic.readline()
+                self.assertIn("server starting", startup)
+                self.assertIn(f"port={port}", startup)
+                process.send_signal(signal.SIGTERM)
+                remainder = diagnostic.read()
+                self.assertEqual(process.wait(timeout=10.0), 0)
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait(timeout=5.0)
+            if process.stdout is not None:
+                process.stdout.close()
+            if process.stderr is not None:
+                process.stderr.close()
+            combined = startup + remainder
+            self.assertIn("reason=signal:SIGTERM", combined)
+            self.assertIn("server stopped", combined)
+            self.assertNotIn("Traceback", combined)
 
 
 if __name__ == "__main__":

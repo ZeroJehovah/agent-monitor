@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import argparse
+import faulthandler
 import json
 import os
 import signal
 import shlex
 import subprocess
 import sys
+import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .api import (
@@ -23,6 +26,9 @@ from .api import (
     serve_api,
 )
 from .monitor import inspect_runtime
+
+_SIGNAL_EXIT_REASON: str | None = None
+_DEFAULT_THREAD_EXCEPTHOOK = threading.excepthook
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -306,7 +312,20 @@ def _serve(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 1
+    _install_server_diagnostics(current_pid)
     _write_pid_file(pid_file)
+    if args.aggregate:
+        mode = "aggregator"
+    elif args.collector_url:
+        mode = "collector"
+    else:
+        mode = "standalone"
+    _lifecycle_log(
+        "INFO",
+        "server starting "
+        f"mode={mode} pid={current_pid} host={args.host} port={args.port}",
+    )
+    reason = "normal"
     try:
         serve_api(
             host=args.host,
@@ -335,9 +354,75 @@ def _serve(args: argparse.Namespace) -> int:
                 ws_broadcast_interval=args.ws_broadcast_interval,
             ),
         )
+    except SystemExit as error:
+        reason = _SIGNAL_EXIT_REASON or f"exit:{error.code}"
+        raise
+    except KeyboardInterrupt:
+        reason = "signal:SIGINT"
+        raise
+    except BaseException as error:
+        reason = f"exception:{type(error).__name__}"
+        raise
     finally:
+        _lifecycle_log("INFO", f"server stopped reason={reason} pid={current_pid}")
         _remove_pid_file(pid_file, expected_pid=current_pid)
     return 0
+
+
+def _lifecycle_log(level: str, message: str) -> None:
+    timestamp = datetime.now(timezone.utc).isoformat(timespec="microseconds").replace(
+        "+00:00", "Z"
+    )
+    try:
+        print(f"{timestamp} {level} {message}", file=sys.stderr, flush=True)
+    except OSError:
+        pass
+
+
+def _install_server_diagnostics(current_pid: int) -> None:
+    """Record why a resident server stops without logging payload data."""
+    global _SIGNAL_EXIT_REASON
+    _SIGNAL_EXIT_REASON = None
+    try:
+        faulthandler.enable(file=sys.stderr, all_threads=False)
+    except (OSError, ValueError, RuntimeError, TypeError):
+        try:
+            faulthandler.enable(file=sys.stderr)
+        except (OSError, ValueError, RuntimeError):
+            pass
+
+    def _handle_signal(signum: int, _frame: object) -> None:
+        global _SIGNAL_EXIT_REASON
+        try:
+            name = signal.Signals(signum).name
+        except ValueError:
+            name = str(signum)
+        _SIGNAL_EXIT_REASON = f"signal:{name}"
+        _lifecycle_log(
+            "INFO", f"server stopping reason=signal:{name} pid={current_pid}"
+        )
+        raise SystemExit(0)
+
+    for signal_name in ("SIGTERM", "SIGINT", "SIGHUP"):
+        candidate = getattr(signal, signal_name, None)
+        if candidate is None:
+            continue
+        try:
+            signal.signal(candidate, _handle_signal)
+        except (OSError, ValueError):
+            pass
+
+    def _thread_hook(hook_args: threading.ExceptHookArgs) -> None:
+        if issubclass(hook_args.exc_type, SystemExit):
+            return
+        name = hook_args.thread.name if hook_args.thread is not None else "unknown"
+        _lifecycle_log(
+            "ERROR",
+            f"thread stopped name={name} exception={hook_args.exc_type.__name__}",
+        )
+        _DEFAULT_THREAD_EXCEPTHOOK(hook_args)
+
+    threading.excepthook = _thread_hook
 
 
 def _start_daemon(args: argparse.Namespace) -> int:

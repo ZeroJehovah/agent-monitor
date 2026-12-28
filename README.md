@@ -946,6 +946,34 @@ Bearer Token。采集日志使用 UTC 时间戳，在首次失败、持续失败
 该入口先加载受保护的配置，再使用完整参数停止旧实例、启动后台服务，确保重启后仍然
 向聚合端上报。它不会安装系统服务。
 
+同一脚本也是 systemd 监督的启动入口：设置 `AGENT_MONITOR_FOREGROUND=1` 时它不停止旧
+实例、也不分叉，而是以前台 `--serve` 运行，让 systemd 直接持有进程并在退出后拉起。
+常驻服务应使用该模式，而不是 `--daemon`：
+
+```ini
+[Unit]
+Description=agent-monitor local collector
+After=network.target
+
+[Service]
+Type=simple
+Environment=AGENT_MONITOR_FOREGROUND=1
+ExecStart=/path/to/agent-monitor/src/start-local-collector.sh
+Restart=always
+RestartSec=5
+UMask=0077
+
+[Install]
+WantedBy=default.target
+```
+
+用户级 unit 保存在 `~/.config/systemd/user/` 时用 `systemctl --user` 管理，并执行一次
+`loginctl enable-linger <user>`，让该用户没有交互登录会话时 systemd 也不拆除其用户
+管理器。此时重启采集器使用 `systemctl --user restart agent-monitor-collector.service`；
+脚本在检测到现存实例属于该 unit 时会拒绝以旧的后台模式启动，避免两者争抢 PID 文件和
+端口。unit 可使用 `StandardOutput=append:%h/.local/state/agent-monitor/agent-monitor.log`
+（`StandardError` 相同）继续把日志写入原来的文件。
+
 配置文件默认为 `~/.config/agent-monitor/collector.env`，跟随 `XDG_CONFIG_HOME`；
 也可用 `AGENT_MONITOR_ENV_FILE` 指定其他路径。首次部署时创建这个文件，填写：
 
@@ -1153,6 +1181,12 @@ Token，应只交给需要运行悬浮窗的 Windows 用户。前端具有单实
 
 ### 7. 服务管理
 
+安装脚本生成的 systemd unit 使用 `Type=simple`、`Restart=always`、`RestartSec=5`，
+进程无论正常退出还是被信号终止都会在 5 秒后自动拉起。常驻服务会在日志里记录启动和
+停止原因（`server starting mode=...`、`server stopping reason=...`、
+`server stopped reason=...`），致命信号还会由 `faulthandler` 写入有界的栈信息，便于
+确认进程是被终止而非静默消失。
+
 聚合服务：
 
 ```bash
@@ -1204,7 +1238,9 @@ sudo systemctl status agent-monitor-collector.service
 ```
 
 没有 systemd 的本机采集器更新源码后，执行 `./start-local-collector.sh`，继续使用原来的
-`collector.env`。验证本地 `collector` 健康信息及聚合端的本机会话。
+`collector.env`。由 systemd 用户 unit 监督的本机采集器改用
+`systemctl --user restart agent-monitor-collector.service`。验证本地 `collector` 健康信息
+及聚合端的本机会话。
 
 Windows 悬浮窗：退出正在运行的旧程序，保留现有 `AgentMonitorWidget.ini`，用重新构
 建的 `AgentMonitorWidget.exe` 覆盖旧文件后再次双击。只有配置字段发生变化时才需要
@@ -1409,6 +1445,21 @@ sudo systemctl status agent-monitor-collector.service
 ```
 
 常见原因包括端口已被占用、Python 版本过低、仓库路径被移动、`SERVICE_USER` 不存在、Token 仍是占位符或 Tailscale IP 尚未就绪。
+
+#### 采集器停止或会话突然全部消失
+
+先确认服务是否仍在运行、聚合端是否还看到这台服务器：
+
+```bash
+curl http://127.0.0.1:8765/healthz
+sudo systemctl status agent-monitor-collector.service
+sudo journalctl -u agent-monitor-collector.service -n 50 --no-pager
+```
+
+常驻进程只在启动、推送失败和退出时写日志，健康运行时静默属于正常，不能用日志最后
+一行的时间判断它是否存活。退出原因记录为 `server stopping reason=signal:SIGTERM`、
+`reason=exception:...` 或致命信号后的栈信息。没有自监督的 `--daemon` 实例被杀后不会
+自动恢复，应改用上面的 systemd 监督方式。
 
 #### 安全建议
 
