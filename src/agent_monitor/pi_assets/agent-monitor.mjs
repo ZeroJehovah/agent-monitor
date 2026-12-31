@@ -120,6 +120,7 @@ export default function (pi) {
     turn = status = waiting = outcome = undefined;
     clear();
   };
+  const isOpen = () => status === "running" || status === "waiting";
   const begin = (_event, ctx) => {
     const id = ctx.sessionManager.getSessionId();
     if (id !== session) reset(undefined, ctx);
@@ -127,7 +128,7 @@ export default function (pi) {
     // A continuation starts a new low-level agent run. Never let an outcome
     // from the preceding run close this one.
     outcome = undefined;
-    if (status !== "running" && status !== "waiting") {
+    if (!isOpen()) {
       turn = randomUUID();
       status = "running";
       waiting = undefined;
@@ -137,6 +138,13 @@ export default function (pi) {
   on("session_start", reset);
   on("session_shutdown", reset);
   on("session_tree", reset);
+  on("session_before_compact", (event, ctx) => {
+    // Pi can auto-compact a submitted run before it emits before_agent_start.
+    // A mid/post-run check must not reset a pending decision or turn_end outcome.
+    if (event.reason !== "threshold" && event.reason !== "overflow") return;
+    if (isOpen() && ctx.sessionManager.getSessionId() === session) return;
+    begin(event, ctx);
+  });
   on("before_agent_start", begin);
   on("agent_start", begin);
   on("turn_end", (event) => {
@@ -155,7 +163,7 @@ export default function (pi) {
     publish(ctx);
   });
   on("ui_prompt_start", (event, ctx) => {
-    if (!turn || (status !== "running" && status !== "waiting")) return;
+    if (!turn || !isOpen()) return;
     status = "waiting";
     waiting = KINDS.has(event.kind) ? event.kind : "custom";
     publish(ctx);

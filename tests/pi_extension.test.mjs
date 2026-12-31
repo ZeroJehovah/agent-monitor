@@ -20,7 +20,7 @@ async function waitFor(check, attempts = 100) {
   return check();
 }
 
-test("Pi extension publishes only affirmative structured lifecycle states", async () => {
+test("Pi extension publishes only affirmative structured lifecycle states", async t => {
   const root = await mkdtemp(join(tmpdir(), "agent-monitor-pi-extension-"));
   const previousStateHome = process.env.XDG_STATE_HOME;
   const stdinDescriptor = Object.getOwnPropertyDescriptor(process.stdin, "isTTY");
@@ -105,10 +105,66 @@ test("Pi extension publishes only affirmative structured lifecycle states", asyn
       assert.equal(state.status, "success");
     });
 
-    handlers.get("agent_settled")({ aborted: true }, ctx);
-    await waitFor(async () => {
-      state = await readState();
-      assert.equal(state.status, "failure");
+    await t.test("automatic compaction opens the next submitted turn before agent startup", async () => {
+      const previous = state.turn_id;
+      const compact = reason => handlers.get("session_before_compact")({
+        reason, willRetry: false,
+        get preparation() { throw new Error("must not read compaction data"); },
+        get branchEntries() { throw new Error("must not read session entries"); },
+      }, ctx);
+      for (const reason of ["manual", undefined, "unknown"]) {
+        assert.equal(compact(reason), undefined);
+        // An ignored compaction must not open a turn that can enter waiting.
+        handlers.get("ui_prompt_start")({ kind: "confirm" }, ctx);
+      }
+      assert.equal(compact("threshold"), undefined);
+      const current = await waitFor(async () => {
+        const snapshot = await readState();
+        assert.equal(snapshot.status, "running");
+        assert.notEqual(snapshot.turn_id, previous);
+        assert.equal(snapshot.waiting_reason, null);
+        return snapshot.turn_id;
+      });
+      handlers.get("agent_settled")({ aborted: false }, ctx);
+      handlers.get("ui_prompt_start")({ kind: "select" }, ctx);
+      await waitFor(async () => assert.equal((await readState()).status, "waiting"));
+      handlers.get("ui_prompt_end")({}, ctx);
+      handlers.get("before_agent_start")({}, ctx);
+      handlers.get("agent_start")({}, ctx);
+      handlers.get("turn_end")({ outcome: "completed" }, ctx);
+      // Post-run auto-compaction is still this turn, not a fresh agent run.
+      compact("threshold");
+      handlers.get("agent_settled")({ aborted: false }, ctx);
+      await waitFor(async () => {
+        const snapshot = await readState();
+        assert.equal(snapshot.status, "success");
+        assert.equal(snapshot.turn_id, current);
+      });
+    });
+
+    await t.test("overflow compaction preserves a pending decision and aborts with the run", async () => {
+      const previous = (await readState()).turn_id;
+      const overflow = { reason: "overflow", willRetry: true };
+      handlers.get("session_before_compact")(overflow, ctx);
+      const current = await waitFor(async () => {
+        const snapshot = await readState();
+        assert.equal(snapshot.status, "running");
+        assert.notEqual(snapshot.turn_id, previous);
+        return snapshot.turn_id;
+      });
+      handlers.get("ui_prompt_start")({ kind: "confirm" }, ctx);
+      handlers.get("session_before_compact")(overflow, ctx);
+      await waitFor(async () => {
+        const snapshot = await readState();
+        assert.equal(snapshot.status, "waiting");
+        assert.equal(snapshot.waiting_reason, "confirm");
+      });
+      handlers.get("agent_settled")({ aborted: true }, ctx);
+      await waitFor(async () => {
+        const snapshot = await readState();
+        assert.equal(snapshot.status, "failure");
+        assert.equal(snapshot.turn_id, current);
+      });
     });
 
     handlers.get("session_tree")({}, ctx);

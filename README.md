@@ -314,9 +314,13 @@ transcript。
 ### Pi CLI 状态判定
 
 Pi 1.8+ 提供官方扩展 API。可移除的扩展只订阅生命周期通知，不返回决策，不读取 Pi
-内部状态、transcript 或消息正文。启动记录在 `before_agent_start`/`agent_start`，仅在
-`agent_settled` 且收到明确的 `completed`/`aborted`/`error` 结果时结束回合；`agent_end`
-单独出现不表示完成，因此重试、压缩和排队续跑仍保持 `运行中`。`ui_prompt_start`/
+内部状态、transcript 或消息正文。通常从 `before_agent_start`/`agent_start` 开始显示
+`运行中`。如果提交后先触发自动压缩（例如换用上下文窗口更小的模型），则从
+`session_before_compact` 的 `threshold` 或 `overflow` 事件开始显示 `运行中`，后续
+启动沿用同一回合。仅切换模型、手动 `/compact` 或未知压缩原因不会开启新回合。
+
+只有 `agent_settled` 且收到明确的 `completed`/`aborted`/`error` 结果时才结束回合；
+压缩完成、压缩失败或单独的 `agent_end` 不代表整轮结束。`ui_prompt_start`/
 `ui_prompt_end` 是唯一的 `待确认` 来源，reason 只取 `select`、`confirm`、`input`、
 `editor`、`custom` 这几种类别，不携带提示标题或正文。
 
@@ -632,8 +636,8 @@ Pi 默认不会显示，因为它没有可被零配置读取的精确生命周�
 调用和无 TTY 的 worker 不显示。若自定义了 `XDG_STATE_HOME`，Pi 和采集器必须使用相同
 的绝对路径。
 
-> 升级后必须重新执行安装器。旧扩展只认识它构建时的快照目录，会继续把记录写到监控
-> 已不再读取的位置；从重启到重新安装之间，Pi 行会静默消失。
+> 扩展更新后需重新执行安装器，并在每个已打开的 Pi 中执行 `/reload` 或重启 Pi。仅重启
+> 采集器不会更新已加载的扩展，旧版本可能漏报启动前的自动压缩或仍写入旧快照目录。
 
 本机 `/healthz` 的 `pi_state` 给出状态目录、是否存在、文件数量，以及已安装扩展与打包
 版本的比对结果（`healthy`、`extension.detail` 为 `current`/`missing`/`outdated`/
