@@ -26,12 +26,13 @@ h1 { font-size: 20px; font-weight: 600; letter-spacing: -.5px; margin: 0; }
 }
 .icon-button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .icon-button:hover { background: #343840; }
-.toolbar { margin-top: 25px; font-size: 12px; color: var(--muted); gap: 8px; }
+.toolbar { margin: 25px 0 20px; font-size: 12px; color: var(--muted); gap: 22px; white-space: nowrap; overflow-x: auto; }
+.toolbar time { margin-left: auto; font-variant-numeric: tabular-nums; }
 .connection { margin: 0; display: flex; align-items: center; gap: 7px; }
 .connection::before { content: ""; width: 6px; height: 6px; background: #959ba5; border-radius: 50%; }
 .connection[data-state="live"]::before, .connection[data-state="polling"]::before { background: #00d8c8; }
-.legend { display: flex; gap: 22px; list-style: none; padding: 16px 0 20px; margin: 0; font-size: 12px; flex-wrap: wrap; }
-.legend li { display: flex; align-items: center; gap: 7px; color: var(--muted); }
+.legend { display: flex; gap: inherit; list-style: none; padding: 0; margin: 0; }
+.legend li { display: flex; align-items: center; gap: 7px; }
 .legend b { font-weight: 500; color: #e1e1e1; font-variant-numeric: tabular-nums; }
 .dot { display: inline-block; flex: 0 0 auto; width: 12px; height: 12px; background: var(--status-color, #959ba5); border-radius: 50%; }
 .running { --status-color: var(--running); }
@@ -65,7 +66,6 @@ h1 { font-size: 20px; font-weight: 600; letter-spacing: -.5px; margin: 0; }
 .empty h2 { margin: 12px 0 8px; font-size: 15px; font-weight: 500; }
 .empty p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.8; }
 .notice { padding: 12px 14px; margin: 0 0 16px; border: 1px solid #5d5344; background: #302c26; border-radius: 8px; color: #dccab0; font-size: 12px; line-height: 1.8; }
-footer { text-align: center; margin-top: 20px; font-size: 11px; color: #969ba5; }
 dialog { background: #24262b; color: #e1e1e1; border: 1px solid #494c54; border-radius: 14px; padding: 22px; width: min(480px, calc(100% - 32px)); max-height: calc(100% - 40px); }
 dialog::backdrop { background: #0009; }
 .detail-heading { margin-bottom: 16px; }
@@ -81,11 +81,19 @@ dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 540px) {
   .monitor { width: calc(100% - 24px); margin: max(24px, env(safe-area-inset-top)) auto max(24px, env(safe-area-inset-bottom)); }
   h1 { font-size: 18px; }
-  .legend { gap: 12px; justify-content: space-between; font-size: 11px; }
-  .legend li { gap: 5px; }
+  .toolbar { margin: 20px 0 16px; font-size: 11px; gap: clamp(5px, 10vw - 31px, 14px); }
+  .connection, .legend li { gap: 3px; }
   .directory-row { padding: 8px 8px 8px 12px; gap: 6px; }
   .directory-name { font-size: 12px; }
   .server-heading { padding: 11px 12px; }
-  .toolbar { margin-top: 20px; font-size: 11px; }
+}
+@media (max-width: 359px) {
+  .toolbar { font-size: 10px; gap: 4px; }
+  .connection, .legend li { gap: 2px; }
+  .legend .dot { width: 6px; height: 6px; }
+}
+@media (max-width: 310px) {
+  .toolbar { gap: 3px; }
+  .connection, .legend li { gap: 1px; }
 }
 @media (prefers-reduced-motion: reduce) { .session .dot { animation: none; } }

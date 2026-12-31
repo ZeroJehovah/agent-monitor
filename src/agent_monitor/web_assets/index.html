@@ -23,14 +23,14 @@
     </header>
     <div class="toolbar">
       <p id="connection" class="connection" role="status">正在连接</p>
+      <ul class="legend" aria-label="会话状态统计">
+        <li><span class="dot running"></span>运行中 <b id="count-running">0</b></li>
+        <li><span class="dot waiting"></span>待确认 <b id="count-waiting">0</b></li>
+        <li><span class="dot success"></span>成功 <b id="count-success">0</b></li>
+        <li><span class="dot failure"></span>失败 <b id="count-failure">0</b></li>
+      </ul>
       <time id="updated" aria-label="最近同步时间"></time>
     </div>
-    <ul class="legend" aria-label="会话状态统计">
-      <li><span class="dot running"></span>运行中 <b id="count-running">0</b></li>
-      <li><span class="dot waiting"></span>待确认 <b id="count-waiting">0</b></li>
-      <li><span class="dot success"></span>成功 <b id="count-success">0</b></li>
-      <li><span class="dot failure"></span>失败 <b id="count-failure">0</b></li>
-    </ul>
     <p id="notice" class="notice" hidden></p>
     <div id="servers" class="servers" aria-label="服务器会话"></div>
     <div id="empty" class="empty">
@@ -42,7 +42,6 @@
       <h2 id="empty-title">正在连接</h2>
       <p id="empty-message">正在获取会话状态…</p>
     </div>
-    <footer>悬停或点按状态圆点，查看会话详情</footer>
     <noscript><p class="notice">请启用 JavaScript 以查看实时会话。</p></noscript>
   </main>
   <dialog id="details" aria-labelledby="detail-title">
